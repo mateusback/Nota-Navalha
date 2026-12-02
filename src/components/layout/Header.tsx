@@ -22,7 +22,7 @@ export function Header() {
   useEffect(() => setMenuOpen(false), [location.pathname])
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/[0.05] bg-ink-950/80 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-white/[0.05] bg-ink-950/95">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-5 sm:px-8">
         <Link to="/" className="shrink-0 rounded-md" aria-label="Falha — início">
           <Logo className="text-[30px]" />

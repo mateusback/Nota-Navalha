@@ -265,7 +265,7 @@ function CellStack({ cell, index, open, onOpenChange }: CellStackProps) {
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
             className={cn('absolute w-[230px]', align, below ? 'top-full pt-2' : 'bottom-full pb-2')}
           >
-            <div className="overflow-hidden rounded-[12px] border border-white/15 bg-ink-900/95 shadow-[0_24px_48px_-12px_rgb(0_0_0/0.9)] backdrop-blur">
+            <div className="overflow-hidden rounded-[12px] border border-white/15 bg-ink-900/95 shadow-[0_24px_48px_-12px_rgb(0_0_0/0.9)]">
               <p className="border-b border-white/10 px-3 py-2 text-[11px] tracking-wide text-ink-400 uppercase">
                 Nota <span className="font-semibold text-ink-100">{grade}</span> · {cell.games.length} jogos
               </p>

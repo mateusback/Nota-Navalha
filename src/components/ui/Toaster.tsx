@@ -20,7 +20,7 @@ export function Toaster() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.97 }}
             transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-            className="pointer-events-auto flex max-w-md items-center gap-3 rounded-full border border-white/10 bg-ink-800/95 py-2 pr-2 pl-4 text-sm text-ink-100 shadow-[var(--shadow-lift)] backdrop-blur-md"
+            className="pointer-events-auto flex max-w-md items-center gap-3 rounded-full border border-white/10 bg-ink-800/95 py-2 pr-2 pl-4 text-sm text-ink-100 shadow-[var(--shadow-lift)]"
             role={toast.tone === 'error' ? 'alert' : 'status'}
           >
             {toast.tone === 'success' && <Check className="size-4 text-forest-300" aria-hidden />}

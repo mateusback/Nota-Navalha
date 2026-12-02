@@ -86,7 +86,7 @@ function ModalPanel({ onClose, title, hideTitle, size = 'md', position, classNam
       )}
     >
       <motion.div
-        className="fixed inset-0 bg-ink-950/75 backdrop-blur-[6px]"
+        className="fixed inset-0 bg-ink-950/85"
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
@@ -99,7 +99,7 @@ function ModalPanel({ onClose, title, hideTitle, size = 'md', position, classNam
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={cn('surface grain relative w-full overflow-hidden', SIZES[size], className)}
+        className={cn('surface relative w-full overflow-hidden', SIZES[size], className)}
         style={{ boxShadow: 'var(--shadow-lift)' }}
         initial={{ opacity: 0, y: 14, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -113,7 +113,7 @@ function ModalPanel({ onClose, title, hideTitle, size = 'md', position, classNam
           label="Fechar"
           icon={<X />}
           size="sm"
-          className="absolute top-4 right-4 z-10 bg-ink-950/40 backdrop-blur"
+          className="absolute top-4 right-4 z-10 bg-ink-950/40"
           onClick={onClose}
         />
         <div className="relative z-[2]">{children}</div>

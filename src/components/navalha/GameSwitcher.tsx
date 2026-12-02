@@ -36,11 +36,12 @@ function Neighbour({ game, dir }: { game?: Game; dir: 'prev' | 'next' }) {
 }
 
 /**
- * Moves between games' charts: previous / next (most recently updated first),
+ * Moves between games' charts: previous / next (alphabetical, so the order never shifts),
  * the position in the list, and a searchable grid of every game.
  */
 export function GameSwitcher({ games, activeId }: { games: Game[]; activeId: string }) {
-  const sorted = useMemo(() => [...games].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), [games])
+  // Alphabetical: grading a game must not move it around under the prev/next buttons.
+  const sorted = useMemo(() => [...games].sort((a, b) => a.title.localeCompare(b.title, 'pt-BR')), [games])
   const index = sorted.findIndex((g) => g.id === activeId)
   const [open, setOpen] = useState(false)
   const navigate = useNavigate()
@@ -86,6 +87,12 @@ function AllGames({ games, activeId, onPick }: { games: Game[]; activeId: string
   const [query, setQuery] = useState('')
   const deferred = useDeferredValue(query)
   const visible = games.filter((g) => matchesQuery(g, deferred))
+  // Open the dialog first, fill the grid on the next frame: the click feels instant on slow machines.
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setReady(true))
+    return () => cancelAnimationFrame(id)
+  }, [])
   return (
     <div>
       <label className="relative mb-5 block">
@@ -100,7 +107,9 @@ function AllGames({ games, activeId, onPick }: { games: Game[]; activeId: string
           className="h-11 w-full rounded-full border border-white/10 bg-ink-900 pr-4 pl-10 text-sm text-ink-100 placeholder:text-ink-600 focus:border-white/30 focus:outline-none"
         />
       </label>
-      {visible.length ? (
+      {!ready ? (
+        <div className="h-[40dvh]" />
+      ) : visible.length ? (
         <ul className="grid max-h-[60dvh] grid-cols-2 gap-3 overflow-auto p-1 sm:grid-cols-3 lg:grid-cols-4">
           {visible.map((g) => {
             const grade = getGrade(g)

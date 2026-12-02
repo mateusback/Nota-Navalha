@@ -145,7 +145,7 @@ function Bolao({ awards }: { awards: AwardsYear }) {
       <Scoreboard awards={awards} state={state} votes={votes} />
 
       {/* Who is choosing + jump to a category. */}
-      <div className="sticky top-16 z-20 -mx-5 mt-8 border-b border-white/[0.08] bg-ink-950/95 px-5 pt-3 pb-2 backdrop-blur-md sm:-mx-8 sm:px-8">
+      <div className="sticky top-16 z-20 -mx-5 mt-8 border-b border-white/[0.08] bg-ink-950/95 px-5 pt-3 pb-2 sm:-mx-8 sm:px-8">
         <div className="flex flex-wrap items-center gap-3">
           {canEdit ? (
             <ModePicker mode={mode} onChange={setMode} />

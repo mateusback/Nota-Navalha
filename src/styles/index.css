@@ -53,6 +53,8 @@
 
 @layer base {
   html {
+    /* Keeps the width fixed when a dialog hides the scrollbar: otherwise every cqw-sized chart re-lays out. */
+    scrollbar-gutter: stable;
     color-scheme: dark;
     background: var(--color-ink-950);
     -webkit-tap-highlight-color: transparent;

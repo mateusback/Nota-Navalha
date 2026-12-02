@@ -27,7 +27,7 @@ function StatusControl({ game }: { game: Game }) {
 
   return (
     <label className="relative shrink-0 cursor-pointer rounded-full transition-transform hover:scale-105 focus-within:ring-2 focus-within:ring-paper/60">
-      <StatusBadge status={game.status} className="pointer-events-none pr-6 backdrop-blur-sm" />
+      <StatusBadge status={game.status} className="pointer-events-none pr-6" />
       <span aria-hidden className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-[9px] text-ink-300">
         ▼
       </span>
@@ -83,7 +83,7 @@ function DoneStamp({ platinum, celebrate }: { platinum: boolean; celebrate: bool
         initial={celebrate ? { scale: 2.4, opacity: 0, rotate: -20 } : false}
         animate={{ scale: 1, opacity: 1, rotate: -8 }}
         transition={{ type: 'spring', stiffness: 520, damping: 16 }}
-        className="flex items-center gap-[0.35em] rounded-[6px] border-[3px] bg-ink-950/55 px-[0.5em] py-[0.08em] font-[family-name:var(--font-display)] text-[clamp(20px,2.4vw,30px)] font-bold tracking-[0.08em] uppercase shadow-[0_10px_30px_-8px_rgb(0_0_0/0.8)] backdrop-blur-[2px]"
+        className="flex items-center gap-[0.35em] rounded-[6px] border-[3px] bg-ink-950/55 px-[0.5em] py-[0.08em] font-[family-name:var(--font-display)] text-[clamp(20px,2.4vw,30px)] font-bold tracking-[0.08em] uppercase shadow-[0_10px_30px_-8px_rgb(0_0_0/0.8)]"
         style={{ color, borderColor: color, textShadow: `0 0 18px ${color}55` }}
       >
         <Check className="size-[0.85em]" strokeWidth={3.5} aria-hidden />
@@ -166,11 +166,11 @@ export function PromiseCard({ game, index }: { game: Game; index: number }) {
         {personal && owner && (
           <span title={`Escolha pessoal de ${owner.name}`} className="pointer-events-none absolute top-1.5 left-1.5 flex items-center gap-1">
             <HostAvatar member={owner} size={34} />
-            <span className="rounded-full bg-ink-950/70 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-sm">Escolha pessoal</span>
+            <span className="rounded-full bg-ink-950/70 px-2 py-0.5 text-[10px] font-medium text-white">Escolha pessoal</span>
           </span>
         )}
         {playing && (
-          <span className="pointer-events-none absolute top-2.5 right-2.5 flex items-center gap-1.5 rounded-full bg-ink-950/70 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
+          <span className="pointer-events-none absolute top-2.5 right-2.5 flex items-center gap-1.5 rounded-full bg-ink-950/70 px-2 py-0.5 text-[11px] font-medium text-white">
             <span className="relative flex size-2">
               <span className="absolute inset-0 animate-ping rounded-full bg-[#C9A35A]" />
               <span className="relative size-2 rounded-full bg-[#C9A35A]" />

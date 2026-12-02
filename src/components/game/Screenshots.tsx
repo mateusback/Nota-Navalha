@@ -44,9 +44,9 @@ export function Screenshots({ images, title }: { images: string[]; title: string
             <img src={resizeImage(images[index], 1920)} alt={`Screenshot ${index + 1} de ${images.length}`} className="max-h-[80vh] w-full object-contain" />
             {images.length > 1 && (
               <div className="absolute inset-x-0 bottom-4 flex items-center justify-center gap-3">
-                <IconButton label="Anterior" icon={<ChevronLeft />} variant="outline" className="bg-ink-950/60 backdrop-blur" onClick={() => step(-1)} />
+                <IconButton label="Anterior" icon={<ChevronLeft />} variant="outline" className="bg-ink-950/60" onClick={() => step(-1)} />
                 <span className="text-xs text-ink-300 tabular-nums">{index + 1} / {images.length}</span>
-                <IconButton label="Próxima" icon={<ChevronRight />} variant="outline" className="bg-ink-950/60 backdrop-blur" onClick={() => step(1)} />
+                <IconButton label="Próxima" icon={<ChevronRight />} variant="outline" className="bg-ink-950/60" onClick={() => step(1)} />
               </div>
             )}
           </div>

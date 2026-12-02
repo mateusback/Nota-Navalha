@@ -17,7 +17,7 @@ export function StatusBadge({ status, className }: { status: GameStatus; classNa
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border bg-ink-950/70 px-2.5 py-0.5 text-[11px] font-medium tracking-wide text-ink-200 backdrop-blur-md',
+        'inline-flex items-center gap-1.5 rounded-full border bg-ink-950/85 px-2.5 py-0.5 text-[11px] font-medium tracking-wide text-ink-200',
         className,
       )}
       style={{ borderColor: `${meta.color}40` }}
