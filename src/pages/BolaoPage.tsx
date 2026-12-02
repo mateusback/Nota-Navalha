@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion'
 import { Crown, ImageDown, Trophy, Users } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { GOLD, NomineeCard } from '@/components/bolao/NomineeCard'
 import { Logo } from '@/components/layout/Logo'
@@ -145,7 +145,7 @@ function Bolao({ awards }: { awards: AwardsYear }) {
       <Scoreboard awards={awards} state={state} votes={votes} />
 
       {/* Who is choosing + jump to a category. */}
-      <div className="sticky top-16 z-20 -mx-5 mt-8 border-y border-white/[0.06] bg-ink-950/95 px-5 py-3 backdrop-blur-md sm:mx-0 sm:rounded-full sm:border sm:px-3">
+      <div className="sticky top-16 z-20 -mx-5 mt-8 border-b border-white/[0.08] bg-ink-950/95 px-5 pt-3 pb-2 backdrop-blur-md sm:-mx-8 sm:px-8">
         <div className="flex flex-wrap items-center gap-3">
           {canEdit ? (
             <ModePicker mode={mode} onChange={setMode} />
@@ -346,9 +346,9 @@ function CoverFinder({
     for (const c of awards.categories) for (const n of c.nominees) if (!seen.has(n.id) && !hasCover(n.id, n.coverQuery ?? n.title)) seen.set(n.id, n.coverQuery ?? n.title)
     return [...seen]
   }, [awards, hasCover])
-  if (!provider || !missing.length) return null
-
+  const ran = useRef(false)
   const run = async () => {
+    if (!provider) return
     const found: Record<string, string> = {}
     let done = 0
     const queue = [...missing]
@@ -367,8 +367,18 @@ function CoverFinder({
     await Promise.all([worker(), worker(), worker()])
     if (Object.keys(found).length) await onFound(found)
     setProgress(null)
-    toast(`${Object.keys(found).length} capas encontradas`, { tone: 'success' })
+    if (Object.keys(found).length) toast(`${Object.keys(found).length} capas encontradas e salvas`, { tone: 'success' })
   }
+
+  // Covers are fetched by the first editor who opens the page, then saved for everyone.
+  useEffect(() => {
+    if (!provider || !missing.length || ran.current) return
+    ran.current = true
+    void run()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [provider, missing.length])
+
+  if (!provider || !missing.length) return null
 
   return (
     <Button size="sm" icon={<ImageDown />} onClick={() => void run()} disabled={!!progress} className="ml-auto">
