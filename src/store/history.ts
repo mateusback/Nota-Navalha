@@ -1,0 +1,69 @@
+import { STATUS_BY_ID } from '@/data/statuses'
+import { formatGrade, positionToGrade } from '@/lib/grade'
+import { createId } from '@/lib/id'
+import type { Game, GamePatch, HistoryEntry, HistoryKind } from '@/types'
+
+export const HISTORY_LIMIT = 500
+const COALESCE_MS = 60_000
+
+export function entry(game: Pick<Game, 'id' | 'title'> | null, kind: HistoryKind, message: string): HistoryEntry {
+  return {
+    id: createId(),
+    gameId: game?.id ?? null,
+    gameTitle: game?.title ?? '',
+    kind,
+    message,
+    at: new Date().toISOString(),
+  }
+}
+
+/** Describes what changed between a game and a patch, one entry per concern. */
+export function describePatch(game: Game, patch: GamePatch): HistoryEntry[] {
+  const out: HistoryEntry[] = []
+  const changed = <K extends keyof GamePatch>(key: K) =>
+    key in patch && JSON.stringify(patch[key]) !== JSON.stringify(game[key as keyof Game])
+
+  if (changed('status') && patch.status) {
+    out.push(entry(game, 'status', `Status: ${STATUS_BY_ID[patch.status].label}`))
+  }
+  if (changed('position')) {
+    out.push(
+      entry(
+        game,
+        'grade',
+        patch.position ? `Nota Navalha: ${formatGrade(positionToGrade(patch.position))}` : 'Removido do gráfico',
+      ),
+    )
+  }
+  if (changed('review')) out.push(entry(game, 'review', 'Review atualizada'))
+  if (changed('favorite')) {
+    out.push(entry(game, 'favorite', patch.favorite ? 'Marcado como favorito' : 'Removido dos favoritos'))
+  }
+  if (changed('promise')) {
+    out.push(entry(game, 'promise', patch.promise ? `Promessa de ${patch.promise.year}` : 'Promessa removida'))
+  }
+  const others = (Object.keys(patch) as (keyof GamePatch)[]).filter(
+    (k) => !['status', 'position', 'review', 'favorite', 'promise'].includes(k) && changed(k),
+  )
+  if (others.length) out.push(entry(game, 'edited', 'Informações editadas'))
+  return out
+}
+
+/**
+ * Prepends entries, merging repeated edits of the same kind on the same game
+ * (dragging a card around the board should not flood the log).
+ */
+export function appendHistory(history: HistoryEntry[], entries: HistoryEntry[]): HistoryEntry[] {
+  let next = history
+  for (const e of entries) {
+    const last = next[0]
+    const mergeable =
+      last &&
+      last.gameId === e.gameId &&
+      last.kind === e.kind &&
+      e.kind !== 'added' &&
+      new Date(e.at).getTime() - new Date(last.at).getTime() < COALESCE_MS
+    next = mergeable ? [e, ...next.slice(1)] : [e, ...next]
+  }
+  return next.slice(0, HISTORY_LIMIT)
+}
