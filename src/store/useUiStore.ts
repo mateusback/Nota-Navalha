@@ -2,7 +2,10 @@ import { create } from 'zustand'
 import { createId } from '@/lib/id'
 import type { GameDraft } from '@/types'
 
-export type AddGameDefaults = Partial<Pick<GameDraft, 'status' | 'promise' | 'lists'>>
+export type AddGameDefaults = Partial<Pick<GameDraft, 'status' | 'promise' | 'lists'>> & {
+  /** Added from the Nota Navalha: open its chart right away. */
+  navalha?: boolean
+}
 
 export interface Toast {
   id: string

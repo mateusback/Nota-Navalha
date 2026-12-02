@@ -6,7 +6,7 @@ import { Cover, Segmented } from '@/components/ui'
 import { getMember, MEMBERS } from '@/data/members'
 import { cn } from '@/lib/cn'
 import { formatGrade, gradeSortValue, gradeToPosition, positionToGrade } from '@/lib/grade'
-import { gamePosition, ratingEntries, type RatingView } from '@/lib/ratings'
+import { gamePosition, isRated, ratingEntries, type RatingView } from '@/lib/ratings'
 import type { Game, Grade } from '@/types'
 import { BoardSurface } from './BoardSurface'
 import { BoardViewport } from './BoardViewport'
@@ -43,7 +43,8 @@ export function OverviewBoard({ games }: { games: Game[] }) {
     for (const game of games) {
       const position = gamePosition(game, view)
       if (!position) {
-        unrated.push(game)
+        // Graded by someone else: listed under "Sem nota de X". Never graded: not part of the Nota Navalha.
+        if (isRated(game)) unrated.push(game)
         continue
       }
       const grade = positionToGrade(position)

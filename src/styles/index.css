@@ -89,7 +89,7 @@
 }
 
 @layer components {
-  /* Film-grain texture, as in the Falha artwork. Pure CSS, no image request. */
+  /* Film-grain texture, as in the Falha artwork (a small pre-rendered noise tile). */
   .grain {
     position: relative;
     isolation: isolate;
@@ -103,7 +103,7 @@
     opacity: 0.06;
     mix-blend-mode: overlay;
     border-radius: inherit;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-image: url('../assets/textures/grain.webp');
   }
 
   /* Repeating serif wordmark, the brand's background motif. */
@@ -116,7 +116,7 @@
   .concrete {
     background-color: #55585a;
     background-image:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E"),
+      url('../assets/textures/concrete-noise.webp'),
       linear-gradient(118deg, transparent 0 38%, rgb(255 255 255 / 0.07) 38% 52%, transparent 52%),
       linear-gradient(32deg, rgb(0 0 0 / 0.18) 0 22%, transparent 22% 61%, rgb(0 0 0 / 0.14) 61% 74%, transparent 74%),
       linear-gradient(161deg, transparent 0 68%, rgb(255 255 255 / 0.06) 68% 83%, transparent 83%),
@@ -128,7 +128,7 @@
   .concrete-forest {
     background-color: #0f3227;
     background-image:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.4'/%3E%3C/svg%3E"),
+      url('../assets/textures/forest-noise.webp'),
       linear-gradient(118deg, transparent 0 38%, rgb(255 255 255 / 0.05) 38% 52%, transparent 52%),
       linear-gradient(32deg, rgb(0 0 0 / 0.22) 0 22%, transparent 22% 61%, rgb(0 0 0 / 0.16) 61% 74%, transparent 74%),
       radial-gradient(120% 90% at 30% 10%, #1c5541, #0b261d);
@@ -155,7 +155,26 @@
   }
 }
 
+/* Idle float and sheen run on the compositor (CSS transforms), not per-frame JS. */
+@keyframes idle-float {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-5px) rotate(var(--float-rot, -2deg)); }
+}
+.idle-float {
+  animation: idle-float var(--float-dur, 3s) ease-in-out infinite;
+  will-change: transform;
+}
+@keyframes sheen {
+  0% { transform: translateX(-120%) skewX(-12deg); }
+  25%, 100% { transform: translateX(420%) skewX(-12deg); }
+}
+.sheen {
+  animation: sheen 6s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .idle-float, .sheen { animation: none; }
+
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;

@@ -147,12 +147,10 @@ export function PromiseCard({ game, index }: { game: Game; index: number }) {
 
         {/* A sheen sweeping across finished cards now and then. */}
         {done && (
-          <motion.span
+          <span
             aria-hidden
-            className="pointer-events-none absolute inset-y-0 w-1/3 -skew-x-12 bg-gradient-to-r from-transparent via-white/25 to-transparent"
-            initial={{ left: '-40%' }}
-            animate={{ left: '140%' }}
-            transition={{ duration: 1.4, repeat: Infinity, repeatDelay: 4.5, ease: 'easeInOut', delay: 0.6 + index * 0.2 }}
+            className="sheen pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/25 to-transparent"
+            style={{ animationDelay: `${0.6 + index * 0.2}s` }}
           />
         )}
 

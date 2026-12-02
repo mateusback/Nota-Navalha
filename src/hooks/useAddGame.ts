@@ -18,7 +18,9 @@ export function useAddGame(defaults: AddGameDefaults) {
 
   const finish = useCallback(
     (draft: GameDraft): Game => {
-      const { game, created } = addGame({ ...defaults, ...draft })
+      const { navalha, ...fields } = defaults
+      const { game, created } = addGame({ ...fields, ...draft })
+      if (navalha) navigate(`/nota-navalha/${game.id}`)
       // Already in the journal: just put it where it was asked for (a list, a promise slot).
       const placed = !created && (defaults.lists || defaults.promise)
       if (placed) {

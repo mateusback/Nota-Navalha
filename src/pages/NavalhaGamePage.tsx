@@ -6,13 +6,17 @@ import { GameSwitcher } from '@/components/navalha/GameSwitcher'
 import { NavalhaHeader } from '@/components/navalha/NavalhaHeader'
 import { EmptyState, IconButton } from '@/components/ui'
 import { useGame, useGames } from '@/hooks/useGames'
+import { isRated } from '@/lib/ratings'
+import { useMemo } from 'react'
 import { useUiStore } from '@/store/useUiStore'
 
 /** One game's Nota Navalha, laid out like the Falha posts. */
 export function NavalhaGamePage() {
   const { id } = useParams()
   const game = useGame(id)
-  const games = useGames()
+  const all = useGames()
+  // Graded games only, plus the one being graded right now.
+  const games = useMemo(() => all.filter((g) => isRated(g) || g.id === id), [all, id])
   const openAddGame = useUiStore((s) => s.openAddGame)
 
   if (!game) {
@@ -33,7 +37,7 @@ export function NavalhaGamePage() {
         title={game.title}
         actions={
           <EditOnly>
-            <IconButton label="Adicionar jogo" icon={<Plus />} variant="solid" size="sm" onClick={() => openAddGame({ status: 'completed' })} />
+            <IconButton label="Adicionar jogo" icon={<Plus />} variant="solid" size="sm" onClick={() => openAddGame({ status: 'completed', navalha: true })} />
           </EditOnly>
         }
       />

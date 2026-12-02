@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { HostAvatar } from '@/components/navalha/HostAvatar'
 import { MEMBERS, type Member, type MemberId } from '@/data/members'
 import { isFinished } from '@/data/statuses'
@@ -148,12 +148,12 @@ export function PromiseColumn({ member, year, games, index }: PromiseColumnProps
   return (
     <section aria-label={`Promessas de ${member.name}`} className="flex flex-col">
       <header className="mb-5 flex flex-col items-center gap-2">
-        <motion.span
-          animate={{ y: [0, -5, 0], rotate: [0, index % 2 ? 3 : -3, 0] }}
-          transition={{ duration: 3.2 + index * 0.4, repeat: Infinity, ease: 'easeInOut' }}
+        <span
+          className="idle-float block"
+          style={{ '--float-dur': `${3.2 + index * 0.4}s`, '--float-rot': index % 2 ? '3deg' : '-3deg' } as CSSProperties}
         >
           <HostAvatar member={member} size={84} />
-        </motion.span>
+        </span>
         <h2 className="poster-tab text-xl">{member.name}</h2>
         <p className="text-[12px] text-white/70 tabular-nums">
           {done}/{games.length} {done === 1 ? 'cumprida' : 'cumpridas'}

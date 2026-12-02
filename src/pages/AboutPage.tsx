@@ -4,7 +4,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { ShortcutsList } from '@/components/settings/ShortcutsDialog'
 import { MEMBERS } from '@/data/members'
 import { STATUSES } from '@/data/statuses'
-import logo from '@/assets/logo.jpg'
+import logo from '@/assets/logo.webp'
 
 export function AboutPage() {
   return (

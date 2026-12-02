@@ -1,6 +1,7 @@
 import { useDraggable, useDroppable } from '@dnd-kit/core'
 import { AnimatePresence, motion } from 'framer-motion'
 import { LockKeyhole } from 'lucide-react'
+import type { CSSProperties } from 'react'
 import { MEMBERS, type Member } from '@/data/members'
 import { RAIL_DROP_ID } from '@/hooks/useBoardDnd'
 import { cn } from '@/lib/cn'
@@ -58,13 +59,12 @@ function RailItem({ member, index, grade, draggable }: RailItemProps) {
               transition={{ type: 'spring', stiffness: 500, damping: 18 }}
             >
               {/* Idle float, out of phase for each host. */}
-              <motion.span
-                className="block"
-                animate={canDrag ? { y: [0, -5, 0], rotate: [0, index % 2 ? 2 : -2, 0] } : { y: 0 }}
-                transition={{ duration: 3 + index * 0.45, repeat: Infinity, ease: 'easeInOut' }}
+              <span
+                className={cn('block', canDrag && 'idle-float')}
+                style={{ '--float-dur': `${3 + index * 0.45}s`, '--float-rot': index % 2 ? '2deg' : '-2deg' } as CSSProperties}
               >
                 <HostAvatar member={member} size={RAIL_STICKER} muted={!draggable} />
-              </motion.span>
+              </span>
             </motion.button>
           )}
         </AnimatePresence>

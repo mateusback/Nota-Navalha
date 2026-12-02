@@ -8,7 +8,21 @@ import { defineConfig } from 'vite'
 // (user.github.io/<repo>/) without per-repo configuration or 404 hacks.
 export default defineConfig({
   base: './',
-  build: { chunkSizeWarningLimit: 650 },
+  build: {
+    chunkSizeWarningLimit: 650,
+    rollupOptions: {
+      output: {
+        // Libraries change rarely: their own files stay cached across our (frequent) deploys.
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return
+          if (/[\/](react|react-dom|scheduler)[\/]/.test(id)) return 'react'
+          if (/[\/](framer-motion|motion-dom|motion-utils)[\/]/.test(id)) return 'motion'
+          if (/[\/](react-router)[\/]/.test(id)) return 'router'
+          if (/[\/]@supabase[\/]/.test(id)) return 'supabase'
+        },
+      },
+    },
+  },
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },

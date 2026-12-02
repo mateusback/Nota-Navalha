@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion'
 import { ArrowLeft, ImageDown, Pencil, Trash2 } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode, lazy, Suspense } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { GameEditForm } from '@/components/game/GameEditForm'
 import { GameFacts } from '@/components/game/GameFacts'
@@ -12,7 +12,8 @@ import { Screenshots } from '@/components/game/Screenshots'
 import { TagList } from '@/components/game/TagList'
 import { HistoryList } from '@/components/history/HistoryList'
 import { MarkdownEditor } from '@/components/review/MarkdownEditor'
-import { MarkdownView } from '@/components/review/MarkdownView'
+// The markdown renderer is ~180 KB: only fetched when there is a review to show.
+const MarkdownView = lazy(() => import('@/components/review/MarkdownView').then((m) => ({ default: m.MarkdownView })))
 import { Button, Cover, EmptyState, Modal, StatusBadge } from '@/components/ui'
 import { getMember } from '@/data/members'
 import { useGame } from '@/hooks/useGames'
@@ -70,7 +71,9 @@ function ReviewBlock({ game }: { game: Game }) {
           }}
         />
       ) : game.review ? (
-        <MarkdownView source={game.review} />
+        <Suspense fallback={<div className="h-24 animate-pulse rounded-lg bg-white/[0.03]" />}>
+          <MarkdownView source={game.review} />
+        </Suspense>
       ) : !canEdit ? (
         <p className="text-sm text-ink-500">Ainda sem review.</p>
       ) : (
