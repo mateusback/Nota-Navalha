@@ -31,6 +31,44 @@ export function subscribeMuted(listener: () => void) {
   return () => listeners.delete(listener)
 }
 
+let bus: AudioNode | null = null
+
+/**
+ * Everything goes through one soft chain: a low-pass (no harsh highs), a short
+ * generated reverb for air, and a gentle compressor so nothing pokes out.
+ */
+function output(a: AudioContext): AudioNode {
+  if (bus) return bus
+  const lowpass = a.createBiquadFilter()
+  lowpass.type = 'lowpass'
+  lowpass.frequency.value = 2600
+  lowpass.Q.value = 0.5
+
+  const comp = a.createDynamicsCompressor()
+  comp.threshold.value = -24
+  comp.ratio.value = 3
+  comp.attack.value = 0.01
+  comp.release.value = 0.2
+
+  // Small room: a second of decaying noise, generated here (no audio files).
+  const reverb = a.createConvolver()
+  const len = Math.floor(a.sampleRate * 0.9)
+  const ir = a.createBuffer(2, len, a.sampleRate)
+  for (let c = 0; c < 2; c++) {
+    const d = ir.getChannelData(c)
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3
+  }
+  reverb.buffer = ir
+  const wet = a.createGain()
+  wet.gain.value = 0.22
+
+  lowpass.connect(comp)
+  lowpass.connect(reverb).connect(wet).connect(comp)
+  comp.connect(a.destination)
+  bus = lowpass
+  return bus
+}
+
 function audio(): AudioContext | null {
   if (isMuted() || typeof window === 'undefined' || !('AudioContext' in window)) return null
   ctx ??= new AudioContext()
@@ -38,72 +76,54 @@ function audio(): AudioContext | null {
   return ctx
 }
 
-/** A short tone with a fast attack and exponential decay. */
-function tone(a: AudioContext, opts: { from: number; to?: number; type?: OscillatorType; dur: number; gain: number; delay?: number }) {
+/** A soft sine note: rounded attack, long smooth tail. */
+function note(a: AudioContext, opts: { from: number; to?: number; dur: number; gain: number; delay?: number; attack?: number }) {
   const t = a.currentTime + (opts.delay ?? 0)
+  const attack = opts.attack ?? 0.02
   const osc = a.createOscillator()
   const g = a.createGain()
-  osc.type = opts.type ?? 'sine'
+  osc.type = 'sine'
   osc.frequency.setValueAtTime(opts.from, t)
-  if (opts.to) osc.frequency.exponentialRampToValueAtTime(opts.to, t + opts.dur)
-  g.gain.setValueAtTime(0.0001, t)
-  g.gain.exponentialRampToValueAtTime(opts.gain, t + 0.008)
-  g.gain.exponentialRampToValueAtTime(0.0001, t + opts.dur)
-  osc.connect(g).connect(a.destination)
+  if (opts.to) osc.frequency.exponentialRampToValueAtTime(opts.to, t + opts.dur * 0.6)
+  g.gain.setValueAtTime(0, t)
+  g.gain.linearRampToValueAtTime(opts.gain, t + attack)
+  g.gain.setTargetAtTime(0, t + attack, opts.dur / 4)
+  osc.connect(g).connect(output(a))
   osc.start(t)
-  osc.stop(t + opts.dur + 0.02)
+  osc.stop(t + opts.dur + 0.3)
 }
 
-/** A burst of filtered noise: paper, tape, a stamp. */
-function noise(a: AudioContext, opts: { dur: number; gain: number; freq: number; q?: number }) {
-  const t = a.currentTime
-  const buffer = a.createBuffer(1, Math.ceil(a.sampleRate * opts.dur), a.sampleRate)
-  const data = buffer.getChannelData(0)
-  for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 2
-  const src = a.createBufferSource()
-  src.buffer = buffer
-  const filter = a.createBiquadFilter()
-  filter.type = 'bandpass'
-  filter.frequency.value = opts.freq
-  filter.Q.value = opts.q ?? 1.2
-  const g = a.createGain()
-  g.gain.value = opts.gain
-  src.connect(filter).connect(g).connect(a.destination)
-  src.start(t)
-}
-
-const PITCH: Record<string, number> = { andre: 520, jota: 620, falha: 440 }
+/** Each host's own key (a pentatonic-friendly set, so they sound good together). */
+const PITCH: Record<string, number> = { andre: 523.25, jota: 587.33, falha: 440 }
 
 export const sfx = {
-  /** Picking a sticker up: a rising "pop" in the host's pitch. */
+  /** Picking a sticker up: a soft rising "bloop" in the host's key. */
   pick(member?: MemberId) {
     const a = audio()
     if (!a) return
-    const base = PITCH[member ?? ''] ?? 520
-    tone(a, { from: base, to: base * 1.9, type: 'triangle', dur: 0.12, gain: 0.16 })
-    noise(a, { dur: 0.05, gain: 0.08, freq: 3500 })
+    const base = PITCH[member ?? ''] ?? 523.25
+    note(a, { from: base * 0.75, to: base, dur: 0.22, gain: 0.12, attack: 0.015 })
+    note(a, { from: base * 1.5, dur: 0.3, gain: 0.04, delay: 0.04, attack: 0.03 })
   },
-  /** Crossing into another cell while dragging: a soft tick. */
+  /** Crossing into another cell while dragging: a barely-there tap. */
   tick() {
     const a = audio()
     if (!a) return
-    tone(a, { from: 1800, type: 'sine', dur: 0.03, gain: 0.035 })
+    note(a, { from: 1046.5, dur: 0.06, gain: 0.018, attack: 0.006 })
   },
-  /** Dropping on the board: a stamp thud plus a little chime. */
+  /** Dropping on the board: a warm low "thump" and a gentle two-note chime. */
   stamp(member?: MemberId) {
     const a = audio()
     if (!a) return
-    const base = PITCH[member ?? ''] ?? 520
-    tone(a, { from: 160, to: 60, type: 'sine', dur: 0.18, gain: 0.4 })
-    noise(a, { dur: 0.09, gain: 0.22, freq: 900, q: 0.8 })
-    tone(a, { from: base * 2, type: 'triangle', dur: 0.22, gain: 0.07, delay: 0.05 })
-    tone(a, { from: base * 3, type: 'sine', dur: 0.25, gain: 0.04, delay: 0.09 })
+    const base = PITCH[member ?? ''] ?? 523.25
+    note(a, { from: 180, to: 90, dur: 0.25, gain: 0.22, attack: 0.008 })
+    note(a, { from: base, dur: 0.45, gain: 0.07, delay: 0.03 })
+    note(a, { from: base * 1.5, dur: 0.6, gain: 0.05, delay: 0.1 })
   },
-  /** Taking a sticker off the board: a falling swoosh. */
+  /** Taking a sticker off the board: a soft falling glide. */
   remove() {
     const a = audio()
     if (!a) return
-    tone(a, { from: 700, to: 220, type: 'triangle', dur: 0.2, gain: 0.1 })
-    noise(a, { dur: 0.15, gain: 0.06, freq: 1800 })
+    note(a, { from: 660, to: 330, dur: 0.35, gain: 0.08, attack: 0.02 })
   },
 }
