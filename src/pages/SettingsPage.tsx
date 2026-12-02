@@ -53,9 +53,14 @@ export function SettingsPage() {
             : 'Modo local: os dados ficam só neste navegador.'
         }
       />
-      <Panel title="Busca de jogos" description="A busca automática (capa, estúdio, plataformas, screenshots) usa a API da RAWG.">
-        <ApiKeyPanel />
-      </Panel>
+      {canEdit && (
+        <Panel
+          title="Busca de jogos"
+          description="A busca automática (capa, estúdio, plataformas, screenshots) usa a API da RAWG. A chave fica salva só neste navegador."
+        >
+          <ApiKeyPanel />
+        </Panel>
+      )}
       <Panel
         title="Backup"
         description={`Exporte os ${games.length} jogos, reviews e histórico em JSON. Importar substitui todos os dados${shared ? ' do site' : ''}.`}

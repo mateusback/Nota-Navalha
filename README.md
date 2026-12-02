@@ -22,7 +22,7 @@ npm run build      # typecheck + build em dist/
 A busca usa a API gratuita da [RAWG](https://rawg.io/apidocs) (o IGDB exige um secret de servidor e bloqueia CORS, inviável num site estático).
 
 - **Pela interface:** Ajustes → *Chave da API RAWG* (salva no navegador).
-- **No build:** `VITE_RAWG_API_KEY` em `.env` (veja `.env.example`) ou o secret `RAWG_API_KEY` no GitHub.
+- **No build:** `VITE_RAWG_API_KEY` em `.env` só para uso local. **Não** crie o secret no GitHub: num site estático a chave ficaria visível para qualquer visitante.
 
 Sem chave, ainda dá para adicionar jogos pelo nome.
 
