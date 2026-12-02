@@ -4,7 +4,7 @@ import type { KeyboardEvent } from 'react'
 import type { Member, MemberId } from '@/data/members'
 import { cn } from '@/lib/cn'
 import { formatGrade, gradeToPosition, positionToGrade, stepGrade } from '@/lib/grade'
-import { sfx } from '@/lib/sfx'
+import { sfx, spotLevel } from '@/lib/sfx'
 import { useJournalStore } from '@/store/useJournalStore'
 import type { BoardPosition } from '@/types'
 import { HostAvatar } from './HostAvatar'
@@ -55,7 +55,7 @@ export function BoardAvatar({ gameId, member, position, display, scale, editable
       event.preventDefault()
       const next = gradeToPosition(stepGrade(grade, arrow[0], arrow[1]))
       setRating(gameId, id, next)
-      sfx.tick()
+      sfx.tick(spotLevel(next))
       onAnnounce(`${member.name}: nota ${formatGrade(positionToGrade(next))}`)
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault()

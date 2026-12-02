@@ -15,7 +15,7 @@ import { getEventCoordinates } from '@dnd-kit/utilities'
 import { useCallback, useRef, useState, type RefObject } from 'react'
 import { getMember, type MemberId } from '@/data/members'
 import { clampPosition, formatGrade, gradeToPosition, positionToGrade } from '@/lib/grade'
-import { sfx } from '@/lib/sfx'
+import { sfx, spotLevel } from '@/lib/sfx'
 import { useJournalStore } from '@/store/useJournalStore'
 import type { BoardPosition } from '@/types'
 
@@ -93,7 +93,7 @@ export function useAvatarDnd(
       lastCell.current = cell
       if (cell) {
         navigator.vibrate?.(4)
-        sfx.tick()
+        if (position) sfx.tick(spotLevel(position))
       }
       setHover(position)
     },
@@ -125,7 +125,7 @@ export function useAvatarDnd(
       const clamped = gradeToPosition(positionToGrade(clampPosition(position)))
       setRating(gameId, member, clamped)
       setLanded({ member, at: Date.now() })
-      sfx.stamp(member)
+      sfx.stamp(member, spotLevel(clamped))
       onMoved?.(`${name}: nota ${formatGrade(positionToGrade(clamped))}`)
     },
     [boardRef, gameId, onMoved, reset, setRating],
