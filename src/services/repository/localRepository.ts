@@ -2,7 +2,8 @@ import { BOARD_SIZE } from '@/data/board'
 import { normalizeGame } from '@/lib/game'
 import { clampPosition } from '@/lib/grade'
 import { storage } from '@/services/storage'
-import type { BoardPosition, Game, HistoryEntry, VoteSummary } from '@/types'
+import { normalizeAwards, withChoice } from '@/lib/awards'
+import type { AwardsState, AwardVotes, BoardPosition, Game, HistoryEntry, VoteSummary } from '@/types'
 import type { JournalData, JournalRepository } from './types'
 
 const KEY = 'journal-v2'
@@ -117,5 +118,42 @@ export function createLocalRepository(): JournalRepository {
         mine: forGame[voterId] ?? null,
       }
     },
+
+    async loadAwards(year) {
+      return normalizeAwards((await read<Record<string, unknown>>(AWARDS_KEY, {}))[year])
+    },
+    setAwardPick: (year, member, category, nominee) =>
+      updateAwards(year, (s) => ({ ...s, picks: { ...s.picks, [member]: withChoice(s.picks[member], category, nominee) } })),
+    setAwardWinner: (year, category, nominee) => updateAwards(year, (s) => ({ ...s, winners: withChoice(s.winners, category, nominee) })),
+    setAwardCovers: (year, covers) => updateAwards(year, (s) => ({ ...s, covers: { ...s.covers, ...covers } })),
+    async castAwardVote(year, voterId, category, nominee) {
+      const all = await read<StoredAwardVotes>(AWARD_VOTES_KEY, {})
+      const forCat = { ...all[year]?.[category] }
+      if (nominee) forCat[voterId] = nominee
+      else delete forCat[voterId]
+      all[year] = { ...all[year], [category]: forCat }
+      await storage.setItem(AWARD_VOTES_KEY, JSON.stringify(all))
+    },
+    async awardVotes(year, voterId): Promise<AwardVotes> {
+      const forYear = (await read<StoredAwardVotes>(AWARD_VOTES_KEY, {}))[year] ?? {}
+      const out: AwardVotes = { counts: {}, mine: {} }
+      for (const [category, byVoter] of Object.entries(forYear)) {
+        for (const [voter, nominee] of Object.entries(byVoter)) {
+          out.counts[category] = { ...out.counts[category], [nominee]: (out.counts[category]?.[nominee] ?? 0) + 1 }
+          if (voter === voterId) out.mine[category] = nominee
+        }
+      }
+      return out
+    },
   }
+}
+
+const AWARDS_KEY = 'awards'
+const AWARD_VOTES_KEY = 'award-votes'
+type StoredAwardVotes = Record<string, Record<string, Record<string, string>>>
+
+async function updateAwards(year: number, fn: (state: AwardsState) => AwardsState) {
+  const all = await read<Record<string, unknown>>(AWARDS_KEY, {})
+  all[year] = fn(normalizeAwards(all[year]))
+  await storage.setItem(AWARDS_KEY, JSON.stringify(all))
 }

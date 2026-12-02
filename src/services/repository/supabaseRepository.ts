@@ -1,4 +1,6 @@
 import { createClient, type PostgrestError } from '@supabase/supabase-js'
+import { normalizeAwards } from '@/lib/awards'
+import type { AwardVotes } from '@/types'
 import { normalizeGame } from '@/lib/game'
 import type { Game, HistoryEntry, VoteSummary } from '@/types'
 import { RepositoryError, type JournalData, type JournalRepository } from './types'
@@ -92,6 +94,27 @@ export function createSupabaseRepository(url: string, anonKey: string): JournalR
     },
     async voteSummary(gameId, voterId) {
       return (await check(db.rpc('vote_summary', { p_game: gameId, p_voter: voterId }))) as VoteSummary
+    },
+
+    async loadAwards(year) {
+      const row = await check(db.from('awards').select('data').eq('year', year).maybeSingle())
+      return normalizeAwards(row?.data)
+    },
+    async setAwardPick(year, member, category, nominee, password) {
+      await check(db.rpc('set_award_pick', { p_password: password, p_year: year, p_member: member, p_category: category, p_nominee: nominee }))
+    },
+    async setAwardWinner(year, category, nominee, password) {
+      await check(db.rpc('set_award_winner', { p_password: password, p_year: year, p_category: category, p_nominee: nominee }))
+    },
+    async setAwardCovers(year, covers, password) {
+      await check(db.rpc('set_award_covers', { p_password: password, p_year: year, p_covers: covers }))
+    },
+    async castAwardVote(year, voterId, category, nominee) {
+      await check(db.rpc('cast_award_vote', { p_year: year, p_voter: voterId, p_category: category, p_nominee: nominee }))
+    },
+    async awardVotes(year, voterId) {
+      const raw = (await check(db.rpc('award_votes_summary', { p_year: year, p_voter: voterId }))) as AwardVotes | null
+      return { counts: raw?.counts ?? {}, mine: raw?.mine ?? {} }
     },
   }
 }

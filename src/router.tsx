@@ -23,6 +23,7 @@ export const router = createHashRouter([
           { path: 'nota-navalha/geral', ...page(() => import('@/pages/NavalhaOverviewPage'), 'NavalhaOverviewPage') },
           { path: 'nota-navalha/:id', ...page(() => import('@/pages/NavalhaGamePage'), 'NavalhaGamePage') },
           { path: 'promessas', ...page(() => import('@/pages/PromisesPage'), 'PromisesPage') },
+          { path: 'bolao', ...page(() => import('@/pages/BolaoPage'), 'BolaoPage') },
           { path: 'biblioteca', ...page(() => import('@/pages/LibraryPage'), 'LibraryPage') },
           { path: 'jogo/:id', ...page(() => import('@/pages/GamePage'), 'GamePage') },
           { path: 'sobre', ...page(() => import('@/pages/AboutPage'), 'AboutPage') },

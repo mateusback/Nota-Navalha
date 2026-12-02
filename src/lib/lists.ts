@@ -1,4 +1,5 @@
 import { MEMBERS, type MemberId } from '@/data/members'
+import { isFinished } from '@/data/statuses'
 import type { Game, HostLists, MemberLists, Shelf } from '@/types'
 
 /** The four lists of the library, per person. */
@@ -72,4 +73,25 @@ export function normalizeLists(value: unknown): HostLists {
     if (Object.keys(entry).length) out[m.id] = entry
   }
   return out
+}
+
+/**
+ * Grading a game means having played it: it lands on that host's "Zerados"
+ * (moving it off their backlog or wishlist). Returns null when nothing changes.
+ */
+export function listsAfterRating(game: Pick<Game, 'lists'>, member: MemberId): HostLists | null {
+  if (memberLists(game, member).shelf === 'completed') return null
+  return withListChange(game.lists, member, { shelf: 'completed' })
+}
+
+/**
+ * Promises feed the promiser's library: finished → "Zerados"; a new or ongoing
+ * promise not on any shelf yet → "Backlog". Returns null when nothing changes.
+ */
+export function listsAfterPromise(game: Pick<Game, 'lists' | 'promise' | 'status'>): HostLists | null {
+  const member = game.promise?.member
+  if (!member) return null
+  const shelf = memberLists(game, member).shelf
+  if (isFinished(game.status)) return shelf === 'completed' ? null : withListChange(game.lists, member, { shelf: 'completed' })
+  return shelf ? null : withListChange(game.lists, member, { shelf: 'backlog' })
 }

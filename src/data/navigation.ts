@@ -10,5 +10,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { to: '/nota-navalha', label: 'Nota Navalha', hotkey: '2' },
   { to: '/promessas', label: 'Promessas', hotkey: '3' },
   { to: '/biblioteca', label: 'Biblioteca', hotkey: '4' },
-  { to: '/sobre', label: 'Sobre', hotkey: '5' },
+  { to: '/bolao', label: 'Bolão', hotkey: '5' },
+  { to: '/sobre', label: 'Sobre', hotkey: '6' },
 ]

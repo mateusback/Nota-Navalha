@@ -10,7 +10,7 @@ const EMPTY: VoteSummary = { total: 0, cells: [], mine: null }
 const REFRESH_MS = 30_000
 
 /** Anonymous, stable id for this browser: one vote per browser per game. */
-async function getVoterId(): Promise<string> {
+export async function getVoterId(): Promise<string> {
   const saved = await storage.getItem(STORAGE_KEYS.voter)
   if (saved) return saved
   const id = createId()

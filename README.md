@@ -67,6 +67,15 @@ só a soma por casa é exposta.
 No site, o cadeado no topo abre o **modo edição**. A senha fica salva só naquele navegador.
 Para levar dados que já estavam no navegador: exporte o JSON em Ajustes antes e importe depois de entrar no modo edição.
 
+### Bolão do The Game Awards
+
+A página **Bolão** guarda os palpites num lugar próprio do Supabase. Num projeto que já existia,
+rode uma vez `supabase/bolao.sql` no SQL Editor (já está incluído no `schema.sql` completo).
+
+Os indicados de cada ano ficam em `src/data/awards.ts`. Quando sair a lista do ano (novembro),
+copie o bloco do ano anterior e troque as categorias e os indicados. Ids iguais mantêm os palpites.
+No modo edição, o botão **Buscar capas** procura as capas na RAWG e guarda para todo mundo.
+
 ## Deploy no GitHub Pages
 
 1. Suba o projeto para um repositório no GitHub (branch `main`).

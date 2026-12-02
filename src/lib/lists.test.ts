@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { inList, listCounts, mergeLists, normalizeLists, withListChange } from './lists'
+import { inList, listCounts, listsAfterPromise, listsAfterRating, mergeLists, normalizeLists, withListChange } from './lists'
 import type { Game } from '@/types'
 
 const game = (lists: Game['lists']) => ({ lists }) as Game
@@ -37,5 +37,20 @@ describe('per-host lists', () => {
 
   it('ignores junk from imports', () => {
     expect(normalizeLists({ andre: { favorite: 'yes', shelf: 'played' }, intruso: { favorite: true } })).toEqual({})
+  })
+})
+
+describe('automatic shelves', () => {
+  const base = { lists: {}, promise: null, status: 'owned' } as unknown as Game
+  it('grading puts the game on the grader’s Zerados, once', () => {
+    expect(listsAfterRating({ lists: { andre: { shelf: 'backlog', favorite: true } } }, 'andre')).toEqual({ andre: { favorite: true, shelf: 'completed' } })
+    expect(listsAfterRating({ lists: { andre: { shelf: 'completed' } } }, 'andre')).toBeNull()
+  })
+  it('a promise goes to the backlog, and to Zerados when finished', () => {
+    const promise = { year: 2026, member: 'jota' as const }
+    expect(listsAfterPromise({ ...base, promise })).toEqual({ jota: { shelf: 'backlog' } })
+    expect(listsAfterPromise({ ...base, promise, status: 'completed', lists: { jota: { shelf: 'backlog' } } })).toEqual({ jota: { shelf: 'completed' } })
+    expect(listsAfterPromise({ ...base, promise, lists: { jota: { shelf: 'wishlist' } } })).toBeNull()
+    expect(listsAfterPromise(base)).toBeNull()
   })
 })

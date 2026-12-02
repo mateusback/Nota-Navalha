@@ -1,5 +1,5 @@
 import type { MemberId } from '@/data/members'
-import type { BoardPosition, Game, GamePatch, HistoryEntry, JournalSnapshot, VoteSummary } from '@/types'
+import type { AwardsState, AwardVotes, BoardPosition, Game, GamePatch, HistoryEntry, JournalSnapshot, VoteSummary } from '@/types'
 
 export interface JournalData {
   games: Game[]
@@ -36,6 +36,14 @@ export interface JournalRepository {
 
   castVote(gameId: string, voterId: string, position: BoardPosition | null): Promise<void>
   voteSummary(gameId: string, voterId: string): Promise<VoteSummary>
+
+  /** Bolão do The Game Awards: the hosts' picks, winners and covers of one year. */
+  loadAwards(year: number): Promise<AwardsState>
+  setAwardPick(year: number, member: MemberId, category: string, nominee: string | null, password: string): Promise<void>
+  setAwardWinner(year: number, category: string, nominee: string | null, password: string): Promise<void>
+  setAwardCovers(year: number, covers: Record<string, string>, password: string): Promise<void>
+  castAwardVote(year: number, voterId: string, category: string, nominee: string | null): Promise<void>
+  awardVotes(year: number, voterId: string): Promise<AwardVotes>
 }
 
 export class RepositoryError extends Error {

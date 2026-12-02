@@ -2,7 +2,8 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { GradeMark } from '@/components/game/GradeMark'
-import { Cover, Segmented } from '@/components/ui'
+import { Thumb } from '@/components/game/Thumb'
+import { Segmented } from '@/components/ui'
 import { getMember, MEMBERS } from '@/data/members'
 import { cn } from '@/lib/cn'
 import { formatGrade, gradeSortValue, gradeToPosition, positionToGrade } from '@/lib/grade'
@@ -124,7 +125,7 @@ export function OverviewBoard({ games }: { games: Game[] }) {
                   className="group flex items-center gap-3 rounded-[12px] px-2 py-2 transition-colors hover:bg-white/[0.04]"
                 >
                   <span className="w-6 text-right text-[12px] text-ink-500 tabular-nums">{i + 1}</span>
-                  <Thumb game={game} className="size-11 shrink-0 rounded-[8px]" />
+                  <GameThumb game={game} className="size-11 shrink-0 rounded-[8px]" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[14px] text-ink-100 group-hover:text-paper">{game.title}</span>
                     <span className="mt-0.5 flex items-center gap-2.5 text-[11px] text-ink-500">
@@ -159,7 +160,7 @@ export function OverviewBoard({ games }: { games: Game[] }) {
                   to={`/nota-navalha/${game.id}`}
                   className="flex items-center gap-2.5 rounded-full border border-white/10 py-1 pr-4 pl-1 text-[13px] text-ink-300 transition-colors hover:border-white/30 hover:text-ink-100"
                 >
-                  <Thumb game={game} className="size-8 rounded-full" />
+                  <GameThumb game={game} className="size-8 rounded-full" />
                   {game.title}
                 </Link>
               </li>
@@ -171,30 +172,9 @@ export function OverviewBoard({ games }: { games: Game[] }) {
   )
 }
 
-const initials = (title: string) =>
-  title
-    .replace(/[^\p{L}\p{N} ]/gu, '')
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join('')
-    .toUpperCase()
-
-/** Square cover, or the title's initials on the Falha green when there is none. */
-function Thumb({ game, className }: { game: Game; className?: string }) {
-  if (game.coverUrl) return <Cover src={game.coverUrl} title={game.title} width={420} decorative fallbackTitle={false} className={className} />
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        'flex items-center justify-center bg-gradient-to-br from-[#1d4a3a] to-[#0d2620] font-[family-name:var(--font-display)] font-semibold text-white/85 [container-type:inline-size]',
-        className,
-      )}
-    >
-      <span className="text-[38cqw] leading-none">{initials(game.title)}</span>
-    </span>
-  )
+/** Square cover, or the title's initials when there is none. */
+function GameThumb({ game, className }: { game: Game; className?: string }) {
+  return <Thumb src={game.coverUrl} title={game.title} className={className} />
 }
 
 interface CellStackProps {
@@ -226,7 +206,7 @@ function CellStack({ cell, index, open, onOpenChange }: CellStackProps) {
       animate={{ rotate: depth === 0 ? 0 : depth === 1 ? -9 : 8, x: depth * 3, y: depth * -2, scale: 1 - depth * 0.06 }}
       transition={{ type: 'spring', stiffness: 320, damping: 24 }}
     >
-      <Thumb game={game} className="size-full" />
+      <GameThumb game={game} className="size-full" />
     </motion.span>
   )
 
@@ -296,7 +276,7 @@ function CellStack({ cell, index, open, onOpenChange }: CellStackProps) {
                       to={`/nota-navalha/${g.id}`}
                       className="flex items-center gap-2.5 px-3 py-1.5 text-[13px] text-ink-200 transition-colors hover:bg-white/[0.06] hover:text-paper"
                     >
-                      <Thumb game={g} className="size-8 shrink-0 rounded-[6px]" />
+                      <GameThumb game={g} className="size-8 shrink-0 rounded-[6px]" />
                       <span className="truncate">{g.title}</span>
                     </Link>
                   </li>

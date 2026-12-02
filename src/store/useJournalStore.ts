@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { listsAfterPromise, listsAfterRating } from '@/lib/lists'
 import { getMember, type MemberId } from '@/data/members'
 import { createGame, isSameGame } from '@/lib/game'
 import { clampPosition, formatGrade, positionToGrade } from '@/lib/grade'
@@ -88,6 +89,9 @@ export const useJournalStore = create<JournalStore>()((set, get) => {
       set((s) => ({ games: { ...s.games, [game.id]: game } }))
       write((password) => repository.upsertGame(game, password))
       log([entry(game, 'added', 'Adicionado à biblioteca')])
+      // Added as a promise: straight onto the promiser's shelf.
+      const lists = listsAfterPromise(game)
+      if (lists) get().updateGame(game.id, { lists })
       return { game, created: true }
     },
 
@@ -95,6 +99,11 @@ export const useJournalStore = create<JournalStore>()((set, get) => {
       const current = get().games[id]
       if (!current) return
       const { ratings: _ignored, ...safePatch } = patch
+      // A promise set or finished here also updates the promiser's library.
+      if (!('lists' in safePatch) && ('promise' in safePatch || 'status' in safePatch)) {
+        const lists = listsAfterPromise({ ...current, ...safePatch })
+        if (lists) safePatch.lists = lists
+      }
       const updatedAt = new Date().toISOString()
       set((s) => ({ games: { ...s.games, [id]: { ...current, ...safePatch, id, updatedAt } } }))
       write((password) => repository.patchGame(id, { ...safePatch, updatedAt }, password))
@@ -118,6 +127,11 @@ export const useJournalStore = create<JournalStore>()((set, get) => {
           member,
         ),
       ])
+      // Grading means having played it: onto this host's "Zerados".
+      if (position) {
+        const lists = listsAfterRating(current, member)
+        if (lists) get().updateGame(id, { lists })
+      }
     },
 
     removeGame(id) {
