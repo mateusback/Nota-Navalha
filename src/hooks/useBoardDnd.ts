@@ -14,7 +14,8 @@ import {
 import { getEventCoordinates } from '@dnd-kit/utilities'
 import { useCallback, useRef, useState, type RefObject } from 'react'
 import { getMember, type MemberId } from '@/data/members'
-import { clampPosition, formatGrade, positionToGrade } from '@/lib/grade'
+import { clampPosition, formatGrade, gradeToPosition, positionToGrade } from '@/lib/grade'
+import { sfx } from '@/lib/sfx'
 import { useJournalStore } from '@/store/useJournalStore'
 import type { BoardPosition } from '@/types'
 
@@ -76,8 +77,10 @@ export function useAvatarDnd(
   )
 
   const onDragStart = useCallback((event: DragStartEvent) => {
-    setActiveId((event.active.data.current?.member as MemberId | undefined) ?? null)
+    const member = (event.active.data.current?.member as MemberId | undefined) ?? null
+    setActiveId(member)
     lastCell.current = ''
+    sfx.pick(member ?? undefined)
     navigator.vibrate?.(8)
   }, [])
 
@@ -88,7 +91,10 @@ export function useAvatarDnd(
       const cell = position ? formatGrade(positionToGrade(position)) : ''
       if (cell === lastCell.current) return
       lastCell.current = cell
-      if (cell) navigator.vibrate?.(4)
+      if (cell) {
+        navigator.vibrate?.(4)
+        sfx.tick()
+      }
       setHover(position)
     },
     [boardRef],
@@ -109,14 +115,17 @@ export function useAvatarDnd(
 
       if (over?.id === RAIL_DROP_ID) {
         setRating(gameId, member, null)
+        sfx.remove()
         onMoved?.(`${name} tirou a nota`)
         return
       }
       const position = over?.id === BOARD_DROP_ID ? boardPosition(event, boardRef.current) : null
       if (!position) return
-      const clamped = clampPosition(position)
+      // Snaps to the centre of the cell: one grade, one tidy spot.
+      const clamped = gradeToPosition(positionToGrade(clampPosition(position)))
       setRating(gameId, member, clamped)
       setLanded({ member, at: Date.now() })
+      sfx.stamp(member)
       onMoved?.(`${name}: nota ${formatGrade(positionToGrade(clamped))}`)
     },
     [boardRef, gameId, onMoved, reset, setRating],

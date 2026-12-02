@@ -4,6 +4,7 @@ import type { KeyboardEvent } from 'react'
 import type { Member, MemberId } from '@/data/members'
 import { cn } from '@/lib/cn'
 import { formatGrade, gradeToPosition, positionToGrade, stepGrade } from '@/lib/grade'
+import { sfx } from '@/lib/sfx'
 import { useJournalStore } from '@/store/useJournalStore'
 import type { BoardPosition } from '@/types'
 import { HostAvatar } from './HostAvatar'
@@ -22,6 +23,10 @@ interface BoardAvatarProps {
   gameId: string
   member: Member
   position: BoardPosition
+  /** Where to draw it (moved apart when it shares a cell with another host). */
+  display: BoardPosition
+  /** 1 alone, smaller when sharing a cell. */
+  scale: number
   editable: boolean
   index: number
   /** True right after a drop: plays the "stamp" ripple. */
@@ -30,7 +35,9 @@ interface BoardAvatarProps {
 }
 
 /** A host's grade on the board. Editors drag it or move it with the arrow keys. */
-export function BoardAvatar({ gameId, member, position, editable, index, justLanded, onAnnounce }: BoardAvatarProps) {
+export function BoardAvatar({ gameId, member, position, display, scale, editable, index, justLanded, onAnnounce }: BoardAvatarProps) {
+  // Sharing a cell: follow the board only (no 38px floor), so neighbours never touch.
+  const size = scale === 1 ? BOARD_STICKER : `max(14px, calc(9.5cqw * ${scale}))`
   const setRating = useJournalStore((s) => s.setRating)
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: 'board:' + member.id,
@@ -46,24 +53,24 @@ export function BoardAvatar({ gameId, member, position, editable, index, justLan
     const id = member.id as MemberId
     if (arrow) {
       event.preventDefault()
-      const next = event.shiftKey
-        ? { x: position.x + arrow[0] * 0.02, y: position.y + arrow[1] * 0.02 }
-        : gradeToPosition(stepGrade(grade, arrow[0], arrow[1]))
+      const next = gradeToPosition(stepGrade(grade, arrow[0], arrow[1]))
       setRating(gameId, id, next)
+      sfx.tick()
       onAnnounce(`${member.name}: nota ${formatGrade(positionToGrade(next))}`)
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault()
       setRating(gameId, id, null)
+      sfx.remove()
       onAnnounce(`${member.name} tirou a nota`)
     }
   }
 
   return (
     <motion.div
-      className="absolute z-10 -translate-x-1/2 -translate-y-1/2"
+      className="absolute z-10 -translate-x-1/2 -translate-y-1/2 focus-within:z-30 hover:z-30"
       // Keyboard moves glide; drops land where the sticker was released.
       initial={false}
-      animate={{ left: `${position.x * 100}%`, top: `${position.y * 100}%` }}
+      animate={{ left: `${display.x * 100}%`, top: `${display.y * 100}%` }}
       transition={{ type: 'spring', stiffness: justLanded ? 2000 : 380, damping: justLanded ? 80 : 30 }}
     >
       {/* Ripple when a sticker is stamped on the board. */}
@@ -73,7 +80,7 @@ export function BoardAvatar({ gameId, member, position, editable, index, justLan
             key={`${position.x}:${position.y}`}
             aria-hidden
             className="pointer-events-none absolute top-1/2 left-1/2 rounded-full border-2 border-white/80"
-            style={{ width: BOARD_STICKER, height: BOARD_STICKER, x: '-50%', y: '-50%' }}
+            style={{ width: size, height: size, x: '-50%', y: '-50%' }}
             initial={{ scale: 0.6, opacity: 0.9 }}
             animate={{ scale: 2.1, opacity: 0 }}
             exit={{ opacity: 0 }}
@@ -108,9 +115,9 @@ export function BoardAvatar({ gameId, member, position, editable, index, justLan
             delay: justLanded ? 0 : 0.15 + index * 0.08,
           }}
         >
-          <HostAvatar member={member} size={BOARD_STICKER} />
+          <HostAvatar member={member} size={size} className="transition-[width,height] duration-300 ease-(--ease-editorial)" />
         </motion.span>
-        <span className="poster-tab pointer-events-none absolute top-full left-1/2 mt-1 -translate-x-1/2 rounded-sm text-[11px] whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+        <span className="poster-tab pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 -translate-x-1/2 rounded-sm text-[11px] whitespace-nowrap opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
           {member.name} · {formatGrade(grade)}
         </span>
       </button>

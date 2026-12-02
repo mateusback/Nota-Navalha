@@ -32,6 +32,7 @@ export function game(overrides: Record<string, unknown> = {}) {
     screenshots: [],
     tags: [],
     favorite: false,
+    lists: {},
     promise: null,
     createdAt: now,
     updatedAt: now,

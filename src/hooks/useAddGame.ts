@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { useNavigate } from 'react-router'
 import type { GameSearchResult } from '@/services/games'
+import { mergeLists } from '@/lib/lists'
 import { useJournalStore } from '@/store/useJournalStore'
 import { useUiStore, type AddGameDefaults } from '@/store/useUiStore'
 import type { Game, GameDraft } from '@/types'
@@ -10,6 +11,7 @@ import { useGameProvider } from './useGameProvider'
 export function useAddGame(defaults: AddGameDefaults) {
   const provider = useGameProvider()
   const addGame = useJournalStore((s) => s.addGame)
+  const updateGame = useJournalStore((s) => s.updateGame)
   const toast = useUiStore((s) => s.toast)
   const navigate = useNavigate()
   const [loadingId, setLoadingId] = useState<number | null>(null)
@@ -17,13 +19,21 @@ export function useAddGame(defaults: AddGameDefaults) {
   const finish = useCallback(
     (draft: GameDraft): Game => {
       const { game, created } = addGame({ ...defaults, ...draft })
-      toast(created ? `${game.title} adicionado` : `${game.title} já está na biblioteca`, {
+      // Already in the journal: just put it where it was asked for (a list, a promise slot).
+      const placed = !created && (defaults.lists || defaults.promise)
+      if (placed) {
+        updateGame(game.id, {
+          ...(defaults.lists && { lists: mergeLists(game.lists, defaults.lists) }),
+          ...(defaults.promise && { promise: defaults.promise }),
+        })
+      }
+      toast(created ? `${game.title} adicionado` : placed ? `${game.title} atualizado` : `${game.title} já está na biblioteca`, {
         tone: created ? 'success' : 'neutral',
         action: { label: 'Abrir', onClick: () => navigate(`/jogo/${game.id}`) },
       })
       return game
     },
-    [addGame, defaults, navigate, toast],
+    [addGame, defaults, navigate, toast, updateGame],
   )
 
   const addFromSearch = useCallback(

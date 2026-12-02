@@ -56,13 +56,27 @@ export interface PromiseInfo {
   recommendedBy?: MemberId
 }
 
+/** Where a game sits on one person's shelf. */
+export type Shelf = 'wishlist' | 'backlog' | 'completed'
+
+/** One person's lists for a game: favourite (on its own) and one shelf. */
+export interface MemberLists {
+  favorite?: boolean
+  shelf?: Shelf
+}
+
+/** Each host's lists. The same game can be André's favourite and on Jota's wishlist. */
+export type HostLists = Partial<Record<MemberId, MemberLists>>
+
 /** One Nota Navalha per host. A host without an entry has not graded the game. */
 export type HostRatings = Partial<Record<MemberId, BoardPosition>>
 
 /** Everything that belongs to the journal, not to the provider. */
 export interface GameJournal {
   status: GameStatus
+  /** @deprecated Shared favourite of the first version; favourites are now per host (`lists`). */
   favorite: boolean
+  lists: HostLists
   ratings: HostRatings
   hoursPlayed?: number
   /** ISO date (yyyy-mm-dd) of when the game was finished. */

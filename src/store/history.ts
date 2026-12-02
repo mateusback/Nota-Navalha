@@ -1,4 +1,6 @@
+import { getMember, MEMBERS } from '@/data/members'
 import { STATUS_BY_ID } from '@/data/statuses'
+import { SHELVES } from '@/lib/lists'
 import { createId } from '@/lib/id'
 import type { Game, GamePatch, HistoryEntry, HistoryKind } from '@/types'
 
@@ -35,11 +37,25 @@ export function describePatch(game: Game, patch: GamePatch): HistoryEntry[] {
   if (changed('favorite')) {
     out.push(entry(game, 'favorite', patch.favorite ? 'Marcado como favorito' : 'Removido dos favoritos'))
   }
+  if (changed('lists') && patch.lists) {
+    for (const m of MEMBERS) {
+      const before = game.lists?.[m.id] ?? {}
+      const after = patch.lists[m.id] ?? {}
+      const name = getMember(m.id)?.name ?? m.id
+      if (!!before.favorite !== !!after.favorite) {
+        out.push(entry(game, 'favorite', after.favorite ? `${name} favoritou` : `${name} tirou dos favoritos`, m.id))
+      }
+      if (before.shelf !== after.shelf) {
+        const shelf = SHELVES.find((s) => s.id === after.shelf)?.label
+        out.push(entry(game, 'list', shelf ? `${name}: ${shelf}` : `${name} tirou da estante`, m.id))
+      }
+    }
+  }
   if (changed('promise')) {
     out.push(entry(game, 'promise', patch.promise ? `Promessa de ${patch.promise.year}` : 'Promessa removida'))
   }
   const others = (Object.keys(patch) as (keyof GamePatch)[]).filter(
-    (k) => !['status', 'review', 'favorite', 'promise', 'ratings', 'updatedAt'].includes(k) && changed(k),
+    (k) => !['status', 'review', 'favorite', 'lists', 'promise', 'ratings', 'updatedAt'].includes(k) && changed(k),
   )
   if (others.length) out.push(entry(game, 'edited', 'Informações editadas'))
   return out

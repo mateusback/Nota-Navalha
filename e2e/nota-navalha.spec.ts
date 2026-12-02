@@ -57,3 +57,13 @@ test('visitante vota clicando no gráfico e vê o "?" da nota mais votada', asyn
   await page.getByRole('button', { name: 'Remover meu voto' }).click()
   await expect(page.getByText('Nenhum voto do público ainda')).toBeVisible()
 })
+
+test('fotos na mesma casa ficam menores, lado a lado, sem se cobrir', async ({ page }) => {
+  await seed(page, [game({ ratings: { andre: { x: 0.81, y: 0.21 }, falha: { x: 0.88, y: 0.28 } } })])
+  await page.goto('/#/nota-navalha/' + GAME_ID)
+  const a = await page.getByRole('button', { name: /^André: nota C9/ }).boundingBox()
+  const b = await page.getByRole('button', { name: /^Back: nota C9/ }).boundingBox()
+  expect(a && b).toBeTruthy()
+  // Side by side: no horizontal overlap.
+  expect(a!.x + a!.width).toBeLessThanOrEqual(b!.x + 1)
+})

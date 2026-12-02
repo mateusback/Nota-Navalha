@@ -5,18 +5,25 @@ import { cn } from '@/lib/cn'
 import { getYear } from '@/lib/format'
 import { getGrade } from '@/lib/stats'
 import type { Game } from '@/types'
-import { FavoriteButton } from './FavoriteButton'
+import { HostAvatar } from '@/components/navalha/HostAvatar'
+import { MEMBERS } from '@/data/members'
+import type { ReactNode } from 'react'
 import { GradeMark } from './GradeMark'
 
 interface GameCardProps {
   game: Game
   index?: number
   className?: string
+  /** Global status badge on the cover (the library hides it: shelves are per person). */
+  showStatus?: boolean
+  /** Extra row under the title (e.g. list controls). */
+  footer?: ReactNode
 }
 
 /** Landscape card used across the library and home. */
-export function GameCard({ game, index = 0, className }: GameCardProps) {
+export function GameCard({ game, index = 0, className, showStatus = true, footer }: GameCardProps) {
   const grade = getGrade(game)
+  const fans = MEMBERS.filter((m) => game.lists[m.id]?.favorite)
   const year = getYear(game.releaseDate)
 
   return (
@@ -35,7 +42,18 @@ export function GameCard({ game, index = 0, className }: GameCardProps) {
             className="aspect-[16/9] [&_img]:transition-transform [&_img]:duration-700 [&_img]:ease-(--ease-editorial) group-hover:[&_img]:scale-[1.035]"
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink-950/50 via-transparent to-transparent" />
-          <StatusBadge status={game.status} className="absolute top-3 left-3" />
+          {showStatus && <StatusBadge status={game.status} className="absolute top-3 left-3" />}
+          {fans.length > 0 && (
+            <span
+              className="absolute top-2 right-2 flex -space-x-2"
+              title={`Favorito de ${fans.map((m) => m.name).join(', ')}`}
+            >
+              {fans.map((m) => (
+                <HostAvatar key={m.id} member={m} size={30} />
+              ))}
+              <span className="sr-only">Favorito de {fans.map((m) => m.name).join(', ')}</span>
+            </span>
+          )}
         </div>
         <div className="mt-3 flex items-start justify-between gap-3 px-0.5">
           <div className="min-w-0">
@@ -47,13 +65,7 @@ export function GameCard({ game, index = 0, className }: GameCardProps) {
           <GradeMark grade={grade} size="sm" className="mt-0.5 shrink-0 text-base" />
         </div>
       </Link>
-      <FavoriteButton
-        game={game}
-        className={cn(
-          'absolute top-3 right-3 transition-opacity duration-300',
-          !game.favorite && 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100',
-        )}
-      />
+      {footer && <div className="mt-2 px-0.5">{footer}</div>}
     </motion.article>
   )
 }

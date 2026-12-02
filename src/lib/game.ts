@@ -1,6 +1,7 @@
 import { STATUS_BY_ID } from '@/data/statuses'
 import type { Game, GameDraft, GameStatus } from '@/types'
 import { createId } from './id'
+import { normalizeLists } from './lists'
 import { normalizeRatings } from './ratings'
 
 const asStrings = (value: unknown): string[] =>
@@ -49,6 +50,7 @@ export function normalizeGame(raw: Record<string, unknown> | GameDraft): Game {
     website: asString(r.website),
     status,
     favorite: r.favorite === true,
+    lists: normalizeLists(r.lists),
     ratings: normalizeRatings(r.ratings),
     hoursPlayed: asNumber(r.hoursPlayed),
     completedAt: asString(r.completedAt),

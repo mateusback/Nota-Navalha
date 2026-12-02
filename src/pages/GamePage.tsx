@@ -2,11 +2,11 @@ import { motion } from 'framer-motion'
 import { ArrowLeft, ImageDown, Pencil, Trash2 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { FavoriteButton } from '@/components/game/FavoriteButton'
 import { GameEditForm } from '@/components/game/GameEditForm'
 import { GameFacts } from '@/components/game/GameFacts'
 import { GradeMark } from '@/components/game/GradeMark'
 import { HostGrades } from '@/components/game/HostGrades'
+import { HostListsPanel } from '@/components/library/HostListsPanel'
 import { MiniNavalha } from '@/components/game/MiniNavalha'
 import { Screenshots } from '@/components/game/Screenshots'
 import { TagList } from '@/components/game/TagList'
@@ -168,7 +168,6 @@ export function GamePage() {
           </p>
         </motion.div>
         <div className="flex shrink-0 items-center gap-2">
-          <FavoriteButton game={game} className="size-10 border border-white/10" />
           {canEdit && <Button icon={<Pencil />} onClick={() => setEditing(true)}>Editar</Button>}
           <Button icon={<ImageDown />} onClick={() => openShare(game.id)}>Gerar imagem</Button>
         </div>
@@ -209,6 +208,7 @@ export function GamePage() {
             </Link>
           </section>
 
+          <HostListsPanel game={game} />
           <GameFacts game={game} />
           <TagList tags={game.tags} />
 

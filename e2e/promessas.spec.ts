@@ -33,3 +33,20 @@ test('a vaga vazia abre a busca já preenchida para a promessa', async ({ page }
   await page.getByRole('region', { name: 'Promessas de Jota' }).getByRole('button', { name: /Escolha do dado/ }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
 })
+
+test('troca de ano com as setas e guarda na URL', async ({ page }) => {
+  await page.goto('/#/promessas')
+  await page.getByRole('button', { name: `Próximo ano (${year + 1})` }).click()
+  await expect(page).toHaveURL(new RegExp(`ano=${year + 1}`))
+  await expect(page.getByRole('region', { name: 'Promessas de Jota' }).getByText('Jusant')).toHaveCount(0)
+  await page.getByRole('button', { name: `voltar para ${year}` }).click()
+  await expect(page.getByRole('region', { name: 'Promessas de Jota' }).getByText('Jusant').first()).toBeVisible()
+})
+
+test('dá para adicionar mais de uma recomendação da mesma pessoa', async ({ page }) => {
+  await page.goto('/#/promessas')
+  const jota = page.getByRole('region', { name: 'Promessas de Jota' })
+  await jota.getByRole('button', { name: 'Mais uma promessa' }).click()
+  await jota.getByRole('button', { name: 'Recomendação de André' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+})

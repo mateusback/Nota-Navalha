@@ -84,7 +84,7 @@ O app usa `HashRouter` e `base: './'`, então funciona em qualquer caminho (`usu
 | `N` | Adicionar jogo (modo edição) |
 | `1`–`5` | Home, Nota Navalha, Promessas, Biblioteca, Sobre |
 | `?` | Lista de atalhos |
-| Setas | Move a foto focada no gráfico do jogo (Shift = ajuste fino) |
+| Setas | Move a foto focada uma casa no gráfico do jogo |
 | `Del` | Tira a nota da foto focada |
 
 ## Arquitetura

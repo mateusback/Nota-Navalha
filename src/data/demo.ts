@@ -1,4 +1,4 @@
-import type { Game, GameStatus, HostRatings, PromiseInfo } from '@/types'
+import type { Game, GameStatus, HostLists, HostRatings, PromiseInfo } from '@/types'
 
 /** Sample journal for trying the site locally (`npm run dev`, Ajustes → Dados de exemplo). */
 export function demoGames(): Game[] {
@@ -9,6 +9,7 @@ export function demoGames(): Game[] {
     status: GameStatus,
     ratings: HostRatings = {},
     promise: Omit<PromiseInfo, 'year'> | null = null,
+    lists: HostLists = {},
   ): Game => {
     const at = new Date(Date.now() - ++n * 3_600_000).toISOString()
     return {
@@ -24,6 +25,7 @@ export function demoGames(): Game[] {
       screenshots: [],
       tags: ['exemplo'],
       favorite: false,
+      lists,
       promise: promise ? { year, ...promise } : null,
       createdAt: at,
       updatedAt: at,
@@ -31,10 +33,20 @@ export function demoGames(): Game[] {
   }
 
   return [
-    make('Hollow Knight', 'platinum', { jota: { x: 0.75, y: 0.05 }, andre: { x: 0.85, y: 0.25 } }),
-    make('Persona 3 Reload', 'completed', { jota: { x: 0.85, y: 0.05 } }),
-    make('Sifu', 'completed', { jota: { x: 0.65, y: 0.15 }, falha: { x: 0.72, y: 0.18 } }),
-    make('Rematch', 'playing'),
+    make('Hollow Knight', 'platinum', { jota: { x: 0.75, y: 0.05 }, andre: { x: 0.85, y: 0.25 } }, null, {
+      andre: { favorite: true, shelf: 'completed' },
+      jota: { favorite: true, shelf: 'completed' },
+      falha: { shelf: 'backlog' },
+    }),
+    make('Persona 3 Reload', 'completed', { jota: { x: 0.85, y: 0.05 } }, null, {
+      jota: { favorite: true, shelf: 'completed' },
+      andre: { shelf: 'wishlist' },
+    }),
+    make('Sifu', 'completed', { jota: { x: 0.65, y: 0.15 }, falha: { x: 0.62, y: 0.12 } }, null, {
+      falha: { favorite: true, shelf: 'completed' },
+      jota: { shelf: 'completed' },
+    }),
+    make('Rematch', 'playing', {}, null, { andre: { shelf: 'backlog' }, falha: { shelf: 'wishlist' } }),
     make('Jedi: Fallen Order', 'playing', {}, { member: 'andre', pick: 'recommended', recommendedBy: 'jota' }),
     make('Code Vein', 'completed', {}, { member: 'andre', pick: 'recommended', recommendedBy: 'falha' }),
     make("Majora's Mask", 'owned', {}, { member: 'andre', pick: 'dice' }),

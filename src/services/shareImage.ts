@@ -3,7 +3,7 @@ import { getMember } from '@/data/members'
 import { toRoman } from '@/lib/format'
 import { formatGrade } from '@/lib/grade'
 import { resizeImage } from '@/lib/image'
-import { ratingEntries } from '@/lib/ratings'
+import { layoutStickers } from '@/lib/stickers'
 import { getGrade } from '@/lib/stats'
 import { QUALITY_LETTERS, type Game, type Grade } from '@/types'
 
@@ -239,12 +239,13 @@ function drawBoard(ctx: Ctx, x: number, y: number, size: number) {
 
 /** Each host's die-cut sticker at their grade, like the Falha posts. */
 async function drawAvatars(ctx: Ctx, game: Game, x: number, y: number, size: number) {
-  const side = Math.round(size * 0.115)
-  for (const [memberId, position] of ratingEntries(game.ratings)) {
-    const member = getMember(memberId)
+  const base = size * 0.115
+  for (const placed of layoutStickers(game.ratings)) {
+    const member = getMember(placed.member)
     if (!member) continue
-    const cx = x + position.x * size
-    const cy = y + position.y * size
+    const side = Math.round(base * placed.scale)
+    const cx = x + placed.display.x * size
+    const cy = y + placed.display.y * size
     try {
       const img = await loadImage(member.sticker)
       ctx.save()

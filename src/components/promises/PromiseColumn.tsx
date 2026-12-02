@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { Dices, Plus } from 'lucide-react'
+import { useState } from 'react'
 import { HostAvatar } from '@/components/navalha/HostAvatar'
 import { MEMBERS, type Member, type MemberId } from '@/data/members'
 import { isFinished } from '@/data/statuses'
@@ -83,6 +84,56 @@ function EmptySlot({ slot }: { slot: Slot }) {
   )
 }
 
+/** Editors can add as many promises as they like: from anyone, or another dice roll. */
+function AddMore({ member, year }: { member: Member; year: number }) {
+  const openAddGame = useUiStore((s) => s.openAddGame)
+  const [open, setOpen] = useState(false)
+  const add = (promise: PromiseInfo) => {
+    setOpen(false)
+    openAddGame({ status: 'owned', promise })
+  }
+  const base = { year, member: member.id as MemberId }
+  const chip =
+    'inline-flex items-center gap-1.5 rounded-full border border-white/20 py-1 pr-3 pl-1 text-[12px] text-white/85 transition-colors hover:border-white/50 hover:bg-white/[0.06]'
+  return (
+    <div className="mt-4">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-white/15 py-2 text-[12px] font-medium text-white/75 transition-colors hover:border-white/40 hover:text-white"
+      >
+        <Plus className={cn('size-3.5 transition-transform', open && 'rotate-45')} aria-hidden />
+        {open ? 'Cancelar' : 'Mais uma promessa'}
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="overflow-hidden"
+          >
+            <div className="flex flex-wrap justify-center gap-2 pt-3">
+              {MEMBERS.filter((m) => m.id !== member.id).map((m) => (
+                <button key={m.id} type="button" className={chip} onClick={() => add({ ...base, pick: 'recommended', recommendedBy: m.id as MemberId })}>
+                  <HostAvatar member={m} size={22} /> Recomendação de {m.name}
+                </button>
+              ))}
+              <button type="button" className={cn(chip, 'pl-2.5')} onClick={() => add({ ...base, pick: 'dice' })}>
+                <Dices className="size-4" aria-hidden /> Dado
+              </button>
+              <button type="button" className={cn(chip, 'pl-3')} onClick={() => add(base)}>
+                Outra
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
+
 interface PromiseColumnProps {
   member: Member
   year: number
@@ -96,6 +147,7 @@ export function PromiseColumn({ member, year, games, index }: PromiseColumnProps
   const done = games.filter((g) => isFinished(g.status)).length
   const playing = games.filter((g) => g.status === 'playing').length
   const slots = missingSlots(member, year, games)
+  const canEdit = useCanEdit()
 
   return (
     <section aria-label={`Promessas de ${member.name}`} className="flex flex-col">
@@ -137,6 +189,7 @@ export function PromiseColumn({ member, year, games, index }: PromiseColumnProps
           ))}
         </AnimatePresence>
       </ul>
+      {canEdit && <AddMore member={member} year={year} />}
     </section>
   )
 }

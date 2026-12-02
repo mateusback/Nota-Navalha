@@ -76,7 +76,7 @@ export function HomePage() {
       ) : (
         <>
           {playing.length > 0 && (
-            <Section title="Jogando agora" link={{ to: '/biblioteca?view=playing', label: 'Ver todos' }}>
+            <Section title="Jogando agora" link={{ to: '/promessas', label: 'Promessas' }}>
               <div className="grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
                 {playing.map((g, i) => <GameCard key={g.id} game={g} index={i} />)}
               </div>

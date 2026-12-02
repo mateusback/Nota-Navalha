@@ -13,6 +13,7 @@ import { cn } from '@/lib/cn'
 import { formatGrade, gradeToPosition, positionToGrade } from '@/lib/grade'
 import { mergeRefs } from '@/lib/refs'
 import { getGrade } from '@/lib/stats'
+import { layoutStickers } from '@/lib/stickers'
 import { useCanEdit } from '@/store/useEditorStore'
 import { useUiStore } from '@/store/useUiStore'
 import type { BoardPosition, Game } from '@/types'
@@ -22,11 +23,12 @@ import { DragSticker } from './DragSticker'
 import { DropPreview } from './DropPreview'
 import { HostRail } from './HostRail'
 import { NavalhaPoster } from './NavalhaPoster'
+import { SoundToggle } from './SoundToggle'
 import { VoteLayer } from './VoteLayer'
 
 const SCREEN_READER_INSTRUCTIONS = {
   draggable:
-    'Arraste a foto pelo gráfico com o mouse ou o dedo. Pelo teclado, use as setas para mudar a nota e Shift + setas para ajuste fino.',
+    'Arraste a foto pelo gráfico com o mouse ou o dedo; ela encaixa no centro da casa. Pelo teclado, use as setas para mudar a nota.',
 }
 
 function DroppableBoard({
@@ -127,6 +129,7 @@ export function GameNavalha({ game }: { game?: Game }) {
               >
                 <Percent className="size-3.5" aria-hidden /> Votos
               </button>
+              <SoundToggle />
               <p className="text-[13px] text-ink-500">
                 {summary.total ? (
                   <>
@@ -145,16 +148,18 @@ export function GameNavalha({ game }: { game?: Game }) {
               <VoteLayer summary={summary} top={top} showPercent={showPercent} />
               <DropPreview hover={dnd.hover} />
               {game &&
-                MEMBERS.map((member, index) => {
-                  const position = ratings[member.id]
-                  return position ? (
+                layoutStickers(ratings).map((placed) => {
+                  const member = getMember(placed.member)
+                  return member ? (
                     <BoardAvatar
                       key={member.id}
                       gameId={game.id}
                       member={member}
-                      position={position}
+                      position={placed.position}
+                      display={placed.display}
+                      scale={placed.scale}
                       editable={canEdit}
-                      index={index}
+                      index={MEMBERS.indexOf(member as (typeof MEMBERS)[number])}
                       justLanded={recentlyLanded === member.id}
                       onAnnounce={setAnnouncement}
                     />

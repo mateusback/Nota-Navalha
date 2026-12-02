@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { createId } from '@/lib/id'
 import type { GameDraft } from '@/types'
 
-export type AddGameDefaults = Partial<Pick<GameDraft, 'status' | 'promise'>>
+export type AddGameDefaults = Partial<Pick<GameDraft, 'status' | 'promise' | 'lists'>>
 
 export interface Toast {
   id: string

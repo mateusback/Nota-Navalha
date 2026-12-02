@@ -5,6 +5,7 @@ export type HistoryKind =
   | 'grade'
   | 'review'
   | 'favorite'
+  | 'list'
   | 'promise'
   | 'edited'
   | 'imported'
