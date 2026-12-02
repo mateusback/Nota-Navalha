@@ -15,7 +15,7 @@ export interface Grade {
 /**
  * Free position on the Nota Navalha board, normalised to 0…1.
  * x grows to the right (interest), y grows downwards (quality A → J).
- * The grade is always derived from the position, never stored twice.
+ * The grade is always derived from a position, never stored twice.
  */
 export interface BoardPosition {
   x: number
@@ -49,11 +49,14 @@ export interface PromiseInfo {
   member?: MemberId
 }
 
-/** Everything that belongs to the user, not to the provider. */
+/** One Nota Navalha per host. A host without an entry has not graded the game. */
+export type HostRatings = Partial<Record<MemberId, BoardPosition>>
+
+/** Everything that belongs to the journal, not to the provider. */
 export interface GameJournal {
   status: GameStatus
   favorite: boolean
-  position: BoardPosition | null
+  ratings: HostRatings
   hoursPlayed?: number
   /** ISO date (yyyy-mm-dd) of when the game was finished. */
   completedAt?: string

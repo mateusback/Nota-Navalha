@@ -5,13 +5,14 @@ export type { KeyValueStorage } from './types'
 export { StorageQuotaError } from './types'
 
 /**
- * The single place that decides where data lives.
- * To move to Supabase, implement `KeyValueStorage` (e.g. a `journal` table with
- * `key text primary key, value jsonb`) and return it here.
+ * Browser-local key/value storage, for per-device data (settings, edit
+ * password, voter id) and for the local journal repository. Shared data lives
+ * behind `services/repository`.
  */
 export const storage: KeyValueStorage = createLocalStorageAdapter()
 
 export const STORAGE_KEYS = {
-  journal: 'journal',
   settings: 'settings',
+  editor: 'editor',
+  voter: 'voter',
 } as const

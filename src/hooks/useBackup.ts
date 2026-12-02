@@ -18,10 +18,10 @@ export function useBackup() {
       try {
         const snapshot = await readSnapshot(file)
         const ok = window.confirm(
-          `Importar ${snapshot.games.length} jogos? Isso substitui todos os dados atuais deste navegador.`,
+          `Importar ${snapshot.games.length} jogos? Isso substitui todos os dados atuais.`,
         )
         if (!ok) return
-        replaceAll(snapshot)
+        await replaceAll(snapshot)
         toast(`${snapshot.games.length} jogos importados`, { tone: 'success' })
       } catch (error) {
         toast((error as Error).message, { tone: 'error' })

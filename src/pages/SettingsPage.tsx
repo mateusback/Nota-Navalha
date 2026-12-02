@@ -5,6 +5,9 @@ import { ApiKeyPanel } from '@/components/settings/ApiKeyPanel'
 import { BackupPanel } from '@/components/settings/BackupPanel'
 import { Button } from '@/components/ui'
 import { useGames } from '@/hooks/useGames'
+import { repository } from '@/services/repository'
+import { createSnapshot } from '@/services/backup'
+import { useCanEdit } from '@/store/useEditorStore'
 import { useJournalStore } from '@/store/useJournalStore'
 import { useUiStore } from '@/store/useUiStore'
 
@@ -22,27 +25,54 @@ function Panel({ title, description, children }: { title: string; description: s
 
 export function SettingsPage() {
   const games = useGames()
-  const clearAll = useJournalStore((s) => s.clearAll)
+  const canEdit = useCanEdit()
+  const replaceAll = useJournalStore((s) => s.replaceAll)
   const toast = useUiStore((s) => s.toast)
+  const setEditModeOpen = useUiStore((s) => s.setEditModeOpen)
+  const shared = repository.kind === 'supabase'
 
-  const onClear = () => {
-    if (!window.confirm('Apagar todos os jogos, notas e reviews deste navegador? Exporte um backup antes.')) return
-    clearAll()
-    toast('Dados apagados')
+  const onClear = async () => {
+    const scope = shared ? 'do site, para todos os visitantes' : 'deste navegador'
+    if (!window.confirm(`Apagar todos os jogos, notas e reviews ${scope}? Exporte um backup antes.`)) return
+    try {
+      await replaceAll(createSnapshot([], []))
+      toast('Dados apagados')
+    } catch (error) {
+      toast((error as Error).message, { tone: 'error' })
+    }
   }
 
   return (
     <>
-      <PageHeader eyebrow="Configuração" title="Ajustes" />
+      <PageHeader
+        eyebrow="Configuração"
+        title="Ajustes"
+        description={
+          shared
+            ? 'O diário é público: todo mundo vê os mesmos jogos, notas e reviews.'
+            : 'Modo local: os dados ficam só neste navegador.'
+        }
+      />
       <Panel title="Busca de jogos" description="A busca automática (capa, estúdio, plataformas, screenshots) usa a API da RAWG.">
         <ApiKeyPanel />
       </Panel>
-      <Panel title="Backup" description={`Exporte seus ${games.length} jogos, reviews e histórico em JSON. Importar substitui os dados atuais.`}>
-        <BackupPanel />
+      <Panel
+        title="Backup"
+        description={`Exporte os ${games.length} jogos, reviews e histórico em JSON. Importar substitui todos os dados${shared ? ' do site' : ''}.`}
+      >
+        <BackupPanel canImport={canEdit} />
       </Panel>
-      <Panel title="Apagar tudo" description="Remove todos os dados salvos neste navegador. Não dá para desfazer.">
-        <Button variant="danger" icon={<Trash2 />} onClick={onClear} disabled={!games.length}>Apagar dados</Button>
-      </Panel>
+      {canEdit ? (
+        <Panel title="Apagar tudo" description="Remove todos os jogos, notas e o histórico. Não dá para desfazer.">
+          <Button variant="danger" icon={<Trash2 />} onClick={() => void onClear()} disabled={!games.length}>
+            Apagar dados
+          </Button>
+        </Panel>
+      ) : (
+        <Panel title="Edição" description="Importar backups e apagar dados exige o modo edição.">
+          <Button onClick={() => setEditModeOpen(true)}>Entrar no modo edição</Button>
+        </Panel>
+      )}
     </>
   )
 }

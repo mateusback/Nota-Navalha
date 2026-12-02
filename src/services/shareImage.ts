@@ -1,8 +1,11 @@
-import { BOARD_AXES } from '@/data/board'
-import { getYear } from '@/lib/format'
-import { formatGrade, positionToGrade } from '@/lib/grade'
+import { BOARD_AXES, BOARD_SIZE } from '@/data/board'
+import { getMember } from '@/data/members'
+import { toRoman } from '@/lib/format'
+import { formatGrade } from '@/lib/grade'
 import { resizeImage } from '@/lib/image'
-import type { Game } from '@/types'
+import { ratingEntries } from '@/lib/ratings'
+import { getGrade } from '@/lib/stats'
+import { QUALITY_LETTERS, type Game, type Grade } from '@/types'
 
 /** Instagram portrait (4:5). */
 export const SHARE_SIZE = { width: 1080, height: 1350 } as const
@@ -165,24 +168,28 @@ async function drawCover(ctx: Ctx, game: Game, x: number, y: number, w: number, 
   ctx.stroke()
 }
 
-function drawMiniBoard(ctx: Ctx, game: Game, x: number, y: number, size: number) {
+function drawBoard(ctx: Ctx, x: number, y: number, size: number) {
+  const cell = size / BOARD_SIZE
   ctx.save()
-  ctx.fillStyle = 'rgba(9,10,9,0.55)'
-  roundedRect(ctx, x, y, size, size, 10)
+  ctx.fillStyle = 'rgba(9,10,9,0.62)'
+  roundedRect(ctx, x, y, size, size, 8)
   ctx.fill()
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)'
+  ctx.lineWidth = 2
+  ctx.stroke()
+
   ctx.strokeStyle = C.line
-  ctx.lineWidth = 1.5
-  for (let i = 1; i < 10; i++) {
-    const p = (size / 10) * i
+  ctx.lineWidth = 1.2
+  for (let i = 1; i < BOARD_SIZE; i++) {
     ctx.beginPath()
-    ctx.moveTo(x + p, y)
-    ctx.lineTo(x + p, y + size)
-    ctx.moveTo(x, y + p)
-    ctx.lineTo(x + size, y + p)
+    ctx.moveTo(x + cell * i, y)
+    ctx.lineTo(x + cell * i, y + size)
+    ctx.moveTo(x, y + cell * i)
+    ctx.lineTo(x + size, y + cell * i)
     ctx.stroke()
   }
-  ctx.strokeStyle = 'rgba(236,237,234,0.55)'
-  ctx.lineWidth = 2
+  ctx.strokeStyle = 'rgba(236,237,234,0.7)'
+  ctx.lineWidth = 2.5
   ctx.beginPath()
   ctx.moveTo(x + size / 2, y)
   ctx.lineTo(x + size / 2, y + size)
@@ -190,30 +197,98 @@ function drawMiniBoard(ctx: Ctx, game: Game, x: number, y: number, size: number)
   ctx.lineTo(x + size, y + size / 2)
   ctx.stroke()
 
-  ctx.fillStyle = C.ink400
+  // Scale markers: letters on the vertical axis, numbers on the horizontal one.
+  ctx.fillStyle = C.ink300
   ctx.font = `600 15px ${SANS}`
-  setSpacing(ctx, 3)
   ctx.textAlign = 'center'
-  ctx.fillText(BOARD_AXES.top.toUpperCase(), x + size / 2, y - 14)
-  ctx.fillText(BOARD_AXES.bottom.toUpperCase(), x + size / 2, y + size + 30)
-  ctx.textAlign = 'left'
+  ctx.textBaseline = 'middle'
+  setSpacing(ctx, 0)
+  for (let i = 0; i < BOARD_SIZE; i++) {
+    const centre = cell * (i + 0.5)
+    const letterX = i < BOARD_SIZE / 2 ? x + size / 2 + 18 : x + size / 2 - 18
+    ctx.fillText(QUALITY_LETTERS[i], letterX, y + centre)
+    const numberY = i < BOARD_SIZE / 2 ? y + size / 2 - 18 : y + size / 2 + 18
+    ctx.fillText(String(i + 1), x + centre, numberY)
+  }
 
-  if (game.position) {
-    const px = x + game.position.x * size
-    const py = y + game.position.y * size
-    ctx.fillStyle = 'rgba(146,194,170,0.22)'
-    ctx.beginPath()
-    ctx.arc(px, py, 24, 0, Math.PI * 2)
+  // Edge labels
+  ctx.fillStyle = C.ink100
+  ctx.font = `700 14px ${SANS}`
+  setSpacing(ctx, 4)
+  const label = (text: string, lx: number, ly: number, angle = 0) => {
+    ctx.save()
+    ctx.translate(lx, ly)
+    ctx.rotate(angle)
+    const w = ctx.measureText(text).width + 24
+    ctx.fillStyle = '#131614'
+    roundedRect(ctx, -w / 2, -14, w, 28, 6)
     ctx.fill()
+    ctx.strokeStyle = 'rgba(255,255,255,0.15)'
+    ctx.lineWidth = 1.5
+    ctx.stroke()
+    ctx.fillStyle = C.ink100
+    ctx.fillText(text, 0, 1)
+    ctx.restore()
+  }
+  label(BOARD_AXES.top.toUpperCase(), x + size / 2, y)
+  label(BOARD_AXES.bottom.toUpperCase(), x + size / 2, y + size)
+  label(BOARD_AXES.left.toUpperCase(), x, y + size / 2, -Math.PI / 2)
+  label(BOARD_AXES.right.toUpperCase(), x + size, y + size / 2, Math.PI / 2)
+  ctx.restore()
+}
+
+/** Each host's face as a sticker at their grade, like the Falha posts. */
+async function drawAvatars(ctx: Ctx, game: Game, x: number, y: number, size: number) {
+  const radius = 40
+  for (const [memberId, position] of ratingEntries(game.ratings)) {
+    const member = getMember(memberId)
+    if (!member) continue
+    const cx = x + position.x * size
+    const cy = y + position.y * size
+    ctx.save()
+    ctx.shadowColor = 'rgba(0,0,0,0.6)'
+    ctx.shadowBlur = 18
+    ctx.shadowOffsetY = 6
     ctx.fillStyle = C.paper
     ctx.beginPath()
-    ctx.arc(px, py, 10, 0, Math.PI * 2)
+    ctx.arc(cx, cy, radius + 5, 0, Math.PI * 2)
     ctx.fill()
+    ctx.restore()
+    try {
+      const img = await loadImage(member.avatar)
+      ctx.save()
+      ctx.beginPath()
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2)
+      ctx.clip()
+      // Same crop as the UI sticker: zoom in on the face.
+      const zoom = 1.35
+      const d = radius * 2 * zoom
+      ctx.drawImage(img, cx - d / 2, cy - d / 2, d, d)
+      ctx.restore()
+    } catch {
+      // Missing avatar: the white disc alone still marks the spot.
+    }
+  }
+}
+
+function drawGrade(ctx: Ctx, grade: Grade | null, x: number, baseline: number) {
+  ctx.save()
+  ctx.font = `500 120px ${SERIF}`
+  setSpacing(ctx, -3)
+  if (grade) {
+    ctx.fillStyle = C.paper
+    ctx.fillText(grade.quality, x, baseline)
+    const qw = ctx.measureText(grade.quality).width
+    ctx.fillStyle = C.ink400
+    ctx.fillText(String(grade.interest), x + qw + 4, baseline)
+  } else {
+    ctx.fillStyle = C.ink500
+    ctx.fillText('—', x, baseline)
   }
   ctx.restore()
 }
 
-/** Draws the shareable card for a game and returns it as a PNG blob. */
+/** Draws the shareable post for a game and returns it as a PNG blob. */
 export async function renderShareImage(game: Game): Promise<Blob> {
   await Promise.all([
     document.fonts.load(`500 64px ${SERIF}`),
@@ -221,89 +296,67 @@ export async function renderShareImage(game: Game): Promise<Blob> {
     document.fonts.load(`600 20px ${SANS}`),
   ]).catch(() => undefined)
 
+  const { width, height } = SHARE_SIZE
   const canvas = document.createElement('canvas')
-  canvas.width = SHARE_SIZE.width
-  canvas.height = SHARE_SIZE.height
+  canvas.width = width
+  canvas.height = height
   const ctx = canvas.getContext('2d')!
-  const contentWidth = SHARE_SIZE.width - M * 2
 
   drawBackground(ctx)
 
   // Header
-  drawLogo(ctx, M, 132, 72)
+  drawLogo(ctx, M, 112, 60)
   ctx.fillStyle = C.ink100
   ctx.font = `600 22px ${SANS}`
   setSpacing(ctx, 6)
   ctx.textAlign = 'right'
-  ctx.fillText('NOTA NAVALHA', SHARE_SIZE.width - M, 112)
+  ctx.fillText('NOTA NAVALHA', width - M, 96)
   ctx.fillStyle = C.ink400
   ctx.font = `400 18px ${SANS}`
-  ctx.fillText(String(new Date().getFullYear()), SHARE_SIZE.width - M, 142)
+  ctx.fillText(toRoman(new Date().getFullYear()), width - M, 126)
   ctx.textAlign = 'left'
 
-  // Cover
-  const coverY = 200
-  const coverH = Math.round((contentWidth * 9) / 16)
-  await drawCover(ctx, game, M, coverY, contentWidth, coverH)
+  // Board with the hosts' faces
+  const boardSize = 720
+  const boardX = (width - boardSize) / 2
+  const boardY = 196
+  drawBoard(ctx, boardX, boardY, boardSize)
+  await drawAvatars(ctx, game, boardX, boardY, boardSize)
 
-  // Title + meta
-  let cursor = coverY + coverH + 96
+  // Bottom: banner on the left, title and average grade on the right
+  const bottomY = boardY + boardSize + 54
+  const coverW = 440
+  const coverH = Math.round((coverW * 9) / 16)
+  await drawCover(ctx, game, M, bottomY, coverW, coverH)
+
+  const textX = M + coverW + 44
+  const textW = width - M - textX
+  let cursor = bottomY + 44
   ctx.fillStyle = C.ink100
-  ctx.font = `500 68px ${SERIF}`
-  setSpacing(ctx, -1)
-  for (const line of wrapLines(ctx, game.title, contentWidth, 2)) {
-    ctx.fillText(line, M, cursor)
-    cursor += 74
+  ctx.font = `500 44px ${SERIF}`
+  setSpacing(ctx, -0.5)
+  for (const line of wrapLines(ctx, game.title, textW, 2)) {
+    ctx.fillText(line, textX, cursor)
+    cursor += 48
   }
-  ctx.fillStyle = C.ink400
-  ctx.font = `400 22px ${SANS}`
-  setSpacing(ctx, 1)
-  const meta = [getYear(game.releaseDate), game.developers[0], game.platforms.slice(0, 2).join(', ')]
-    .filter(Boolean)
-    .join('  ·  ')
-  if (meta) ctx.fillText(meta, M, cursor - 22)
-
-  // Mini board (right) and comment (left)
-  const boardSize = 250
-  const boardX = SHARE_SIZE.width - M - boardSize
-  const boardY = SHARE_SIZE.height - M - boardSize - 20
-  drawMiniBoard(ctx, game, boardX, boardY, boardSize)
-
-  const leftWidth = boardX - M - 60
   if (game.comment) {
     ctx.fillStyle = C.ink300
-    ctx.font = `italic 400 32px ${SERIF}`
+    ctx.font = `italic 400 22px ${SERIF}`
     setSpacing(ctx, 0)
-    let y = cursor + 34
-    for (const line of wrapLines(ctx, `“${game.comment}”`, leftWidth, 3)) {
-      ctx.fillText(line, M, y)
-      y += 42
+    for (const line of wrapLines(ctx, `“${game.comment}”`, textW, 2)) {
+      ctx.fillText(line, textX, cursor)
+      cursor += 28
     }
   }
 
-  // Grade
-  const grade = game.position ? positionToGrade(game.position) : null
-  const gradeBaseline = SHARE_SIZE.height - M - 50
-  ctx.font = `500 168px ${SERIF}`
-  setSpacing(ctx, -4)
-  if (grade) {
-    ctx.fillStyle = C.paper
-    ctx.fillText(grade.quality, M - 6, gradeBaseline)
-    const qw = ctx.measureText(grade.quality).width
-    ctx.fillStyle = C.ink400
-    ctx.fillText(String(grade.interest), M - 6 + qw + 6, gradeBaseline)
-  } else {
-    ctx.fillStyle = C.ink500
-    ctx.fillText('—', M, gradeBaseline)
-  }
+  const gradeBaseline = bottomY + coverH + 6
+  drawGrade(ctx, getGrade(game), textX - 4, gradeBaseline)
   ctx.fillStyle = C.ink400
-  ctx.font = `600 16px ${SANS}`
+  ctx.font = `600 14px ${SANS}`
   setSpacing(ctx, 4)
-  ctx.fillText(
-    grade ? `QUALIDADE ${grade.quality}  ·  INTERESSE ${grade.interest}` : 'SEM NOTA',
-    M,
-    gradeBaseline + 40,
-  )
+  ctx.textAlign = 'right'
+  ctx.fillText('MÉDIA', width - M, gradeBaseline - 8)
+  ctx.textAlign = 'left'
 
   return new Promise((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Falha ao gerar a imagem.'))), 'image/png'),
@@ -311,7 +364,8 @@ export async function renderShareImage(game: Game): Promise<Blob> {
 }
 
 export function shareFileName(game: Game): string {
-  const grade = game.position ? `-${formatGrade(positionToGrade(game.position))}` : ''
+  const grade = getGrade(game)
+  const suffix = grade ? `-${formatGrade(grade)}` : ''
   const slug = game.title.normalize('NFD').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').toLowerCase()
-  return `falha-${slug}${grade}.png`
+  return `falha-${slug}${suffix}.png`
 }

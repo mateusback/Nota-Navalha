@@ -5,6 +5,7 @@ import { Modal, Spinner } from '@/components/ui'
 import { useAddGame } from '@/hooks/useAddGame'
 import { useGameSearch } from '@/hooks/useGameSearch'
 import { cn } from '@/lib/cn'
+import { useCanEdit } from '@/store/useEditorStore'
 import { useUiStore, type AddGameDefaults } from '@/store/useUiStore'
 import { SearchResultItem } from './SearchResultItem'
 
@@ -12,8 +13,9 @@ import { SearchResultItem } from './SearchResultItem'
 export function AddGameDialog() {
   const { open, defaults } = useUiStore((s) => s.addGame)
   const close = useUiStore((s) => s.closeAddGame)
+  const canEdit = useCanEdit()
   return (
-    <Modal open={open} onClose={close} title="Adicionar jogo" hideTitle position="top" size="md">
+    <Modal open={open && canEdit} onClose={close} title="Adicionar jogo" hideTitle position="top" size="md">
       <AddGameSearch defaults={defaults} onDone={close} />
     </Modal>
   )

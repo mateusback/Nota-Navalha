@@ -5,6 +5,7 @@ import { QUALITY_LETTERS, type Grade } from '@/types'
 interface GradePickerProps {
   value: Grade | null
   onChange: (grade: Grade | null) => void
+  removeLabel?: string
 }
 
 const INTERESTS = Array.from({ length: BOARD_SIZE }, (_, i) => i + 1)
@@ -52,8 +53,8 @@ function Scale<T extends string | number>({
   )
 }
 
-/** Precise, keyboard-friendly alternative to dragging on the board. */
-export function GradePicker({ value, onChange }: GradePickerProps) {
+/** Precise, keyboard-friendly alternative to clicking or dragging on the board. */
+export function GradePicker({ value, onChange, removeLabel = 'Remover nota' }: GradePickerProps) {
   const current = value ?? { quality: 'E', interest: 5 }
   return (
     <div className="space-y-4">
@@ -73,7 +74,7 @@ export function GradePicker({ value, onChange }: GradePickerProps) {
       />
       {value && (
         <button type="button" onClick={() => onChange(null)} className="text-xs text-ink-500 underline-offset-4 hover:text-ink-200 hover:underline">
-          Tirar da Nota Navalha
+          {removeLabel}
         </button>
       )}
     </div>

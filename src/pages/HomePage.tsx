@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { Link } from 'react-router'
 import { GameCard } from '@/components/game/GameCard'
 import { HistoryList } from '@/components/history/HistoryList'
+import { EditOnly } from '@/components/layout/EditOnly'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { StatsGrid } from '@/components/stats/StatsGrid'
 import { Button, EmptyState } from '@/components/ui'
@@ -51,9 +52,11 @@ export function HomePage() {
         suffix={toRoman(new Date().getFullYear())}
         description="O que jogamos, o que prometemos jogar e onde cada jogo cai na Nota Navalha."
         actions={
-          <Button variant="primary" icon={<Plus />} onClick={() => openAddGame()}>
-            Adicionar jogo
-          </Button>
+          <EditOnly>
+            <Button variant="primary" icon={<Plus />} onClick={() => openAddGame()}>
+              Adicionar jogo
+            </Button>
+          </EditOnly>
         }
       />
 
@@ -63,8 +66,12 @@ export function HomePage() {
         <EmptyState
           className="mt-16"
           title="A estante está vazia"
-          description="Adicione o primeiro jogo. Capa, plataformas e estúdio vêm automaticamente."
-          action={<Button variant="primary" icon={<Plus />} onClick={() => openAddGame()}>Adicionar jogo</Button>}
+          description="Os jogos aparecem aqui assim que forem adicionados."
+          action={
+            <EditOnly>
+              <Button variant="primary" icon={<Plus />} onClick={() => openAddGame()}>Adicionar jogo</Button>
+            </EditOnly>
+          }
         />
       ) : (
         <>

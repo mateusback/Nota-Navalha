@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { createId } from '@/lib/id'
 import type { GameDraft } from '@/types'
 
-export type AddGameDefaults = Partial<Pick<GameDraft, 'status' | 'promise' | 'position'>>
+export type AddGameDefaults = Partial<Pick<GameDraft, 'status' | 'promise'>>
 
 export interface Toast {
   id: string
@@ -16,7 +16,7 @@ interface UiState {
   commandOpen: boolean
   shortcutsOpen: boolean
   addGame: { open: boolean; defaults: AddGameDefaults }
-  detailsGameId: string | null
+  editModeOpen: boolean
   shareGameId: string | null
   toasts: Toast[]
 
@@ -24,7 +24,7 @@ interface UiState {
   setShortcutsOpen(open: boolean): void
   openAddGame(defaults?: AddGameDefaults): void
   closeAddGame(): void
-  openDetails(id: string | null): void
+  setEditModeOpen(open: boolean): void
   openShare(id: string | null): void
   toast(message: string, options?: Partial<Omit<Toast, 'id' | 'message'>>): void
   dismissToast(id: string): void
@@ -36,7 +36,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
   commandOpen: false,
   shortcutsOpen: false,
   addGame: { open: false, defaults: {} },
-  detailsGameId: null,
+  editModeOpen: false,
   shareGameId: null,
   toasts: [],
 
@@ -44,7 +44,7 @@ export const useUiStore = create<UiState>()((set, get) => ({
   setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
   openAddGame: (defaults = {}) => set({ addGame: { open: true, defaults }, commandOpen: false }),
   closeAddGame: () => set((s) => ({ addGame: { ...s.addGame, open: false } })),
-  openDetails: (detailsGameId) => set({ detailsGameId }),
+  setEditModeOpen: (editModeOpen) => set({ editModeOpen }),
   openShare: (shareGameId) => set({ shareGameId }),
 
   toast(message, options) {

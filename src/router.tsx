@@ -11,6 +11,10 @@ export const router = createHashRouter([
       { index: true, element: <HomePage /> },
       // Heavier pages are split into their own chunks (dnd-kit, markdown…).
       { path: 'nota-navalha', lazy: async () => ({ Component: (await import('@/pages/NavalhaPage')).NavalhaPage }) },
+      {
+        path: 'nota-navalha/:id',
+        lazy: async () => ({ Component: (await import('@/pages/NavalhaGamePage')).NavalhaGamePage }),
+      },
       { path: 'promessas', lazy: async () => ({ Component: (await import('@/pages/PromisesPage')).PromisesPage }) },
       { path: 'biblioteca', lazy: async () => ({ Component: (await import('@/pages/LibraryPage')).LibraryPage }) },
       { path: 'jogo/:id', lazy: async () => ({ Component: (await import('@/pages/GamePage')).GamePage }) },

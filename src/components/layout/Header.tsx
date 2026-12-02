@@ -1,16 +1,21 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Menu, Plus, Search, Settings, X } from 'lucide-react'
+import { LockKeyhole, LockKeyholeOpen, Menu, Plus, Search, Settings, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 import { IconButton, Kbd } from '@/components/ui'
 import { NAV_ITEMS } from '@/data/navigation'
 import { cn } from '@/lib/cn'
+import { repository } from '@/services/repository'
+import { useCanEdit, useEditorStore } from '@/store/useEditorStore'
 import { useUiStore } from '@/store/useUiStore'
 import { Logo } from './Logo'
 
 export function Header() {
   const openAddGame = useUiStore((s) => s.openAddGame)
   const setCommandOpen = useUiStore((s) => s.setCommandOpen)
+  const setEditModeOpen = useUiStore((s) => s.setEditModeOpen)
+  const canEdit = useCanEdit()
+  const unlocked = useEditorStore((s) => s.password !== '')
   const [menuOpen, setMenuOpen] = useState(false)
   const location = useLocation()
 
@@ -69,7 +74,17 @@ export function Header() {
             </span>
           </button>
           <IconButton label="Buscar" icon={<Search />} className="md:hidden" onClick={() => setCommandOpen(true)} />
-          <IconButton label="Adicionar jogo (N)" icon={<Plus />} variant="solid" size="sm" className="mx-1" onClick={() => openAddGame()} />
+          {repository.requiresPassword && (
+            <IconButton
+              label={unlocked ? 'Modo edição ativo' : 'Entrar no modo edição'}
+              icon={unlocked ? <LockKeyholeOpen /> : <LockKeyhole />}
+              className={unlocked ? 'text-forest-300 hover:text-forest-300' : undefined}
+              onClick={() => setEditModeOpen(true)}
+            />
+          )}
+          {canEdit && (
+            <IconButton label="Adicionar jogo (N)" icon={<Plus />} variant="solid" size="sm" className="mx-1" onClick={() => openAddGame()} />
+          )}
           <Link
             to="/ajustes"
             aria-label="Ajustes"

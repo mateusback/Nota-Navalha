@@ -6,6 +6,7 @@ import { FavoriteButton } from '@/components/game/FavoriteButton'
 import { GameEditForm } from '@/components/game/GameEditForm'
 import { GameFacts } from '@/components/game/GameFacts'
 import { GradeMark } from '@/components/game/GradeMark'
+import { HostGrades } from '@/components/game/HostGrades'
 import { MiniNavalha } from '@/components/game/MiniNavalha'
 import { Screenshots } from '@/components/game/Screenshots'
 import { TagList } from '@/components/game/TagList'
@@ -18,6 +19,7 @@ import { useGame } from '@/hooks/useGames'
 import { getYear } from '@/lib/format'
 import { getGrade } from '@/lib/stats'
 import { useJournalStore } from '@/store/useJournalStore'
+import { useCanEdit } from '@/store/useEditorStore'
 import { useUiStore } from '@/store/useUiStore'
 import type { Game } from '@/types'
 
@@ -50,12 +52,13 @@ function Description({ text }: { text: string }) {
 
 function ReviewBlock({ game }: { game: Game }) {
   const updateGame = useJournalStore((s) => s.updateGame)
+  const canEdit = useCanEdit()
   const [editing, setEditing] = useState(false)
 
   return (
     <Block
-      title="Minha review"
-      action={!editing && game.review && <Button size="sm" variant="ghost" icon={<Pencil />} onClick={() => setEditing(true)}>Editar</Button>}
+      title="Review"
+      action={canEdit && !editing && game.review && <Button size="sm" variant="ghost" icon={<Pencil />} onClick={() => setEditing(true)}>Editar</Button>}
     >
       {editing ? (
         <MarkdownEditor
@@ -68,6 +71,8 @@ function ReviewBlock({ game }: { game: Game }) {
         />
       ) : game.review ? (
         <MarkdownView source={game.review} />
+      ) : !canEdit ? (
+        <p className="text-sm text-ink-500">Ainda sem review.</p>
       ) : (
         <EmptyState
           title="Ainda sem review"
@@ -87,6 +92,7 @@ export function GamePage() {
   const openShare = useUiStore((s) => s.openShare)
   const toast = useUiStore((s) => s.toast)
   const navigate = useNavigate()
+  const canEdit = useCanEdit()
   const [editing, setEditing] = useState(false)
   const gameHistory = useMemo(() => history.filter((h) => h.gameId === id).slice(0, 12), [history, id])
 
@@ -163,7 +169,7 @@ export function GamePage() {
         </motion.div>
         <div className="flex shrink-0 items-center gap-2">
           <FavoriteButton game={game} className="size-10 border border-white/10" />
-          <Button icon={<Pencil />} onClick={() => setEditing(true)}>Editar</Button>
+          {canEdit && <Button icon={<Pencil />} onClick={() => setEditing(true)}>Editar</Button>}
           <Button icon={<ImageDown />} onClick={() => openShare(game.id)}>Gerar imagem</Button>
         </div>
       </div>
@@ -188,16 +194,18 @@ export function GamePage() {
 
         <aside className="space-y-10" aria-label="Detalhes">
           <section className="surface grain p-6">
-            <p className="eyebrow">Minha nota</p>
+            <p className="eyebrow">Nota Navalha</p>
             <div className="mt-4 flex items-end justify-between gap-4">
               <GradeMark grade={grade} size="xl" />
-              <MiniNavalha position={game.position} className="w-24" />
+              <MiniNavalha ratings={game.ratings} className="w-24" />
             </div>
-            <p className="mt-4 text-[13px] text-ink-500">
-              {grade ? `Qualidade ${grade.quality} · Interesse ${grade.interest}` : 'Ainda fora da Nota Navalha'}
-            </p>
-            <Link to="/nota-navalha" className="mt-1 inline-block text-[13px] text-ink-300 underline-offset-4 hover:underline">
-              Ver no gráfico
+            <p className="mt-3 text-[13px] text-ink-500">{grade ? 'Média dos apresentadores' : 'Ainda sem nota'}</p>
+            <HostGrades game={game} className="mt-5 border-t border-white/[0.06] pt-5" />
+            <Link
+              to={`/nota-navalha/${game.id}`}
+              className="mt-5 inline-block text-[13px] text-ink-300 underline-offset-4 hover:underline"
+            >
+              {canEdit ? 'Dar nota no gráfico' : 'Ver no gráfico e votar'}
             </Link>
           </section>
 
@@ -209,7 +217,9 @@ export function GamePage() {
             <HistoryList entries={gameHistory} hideGame />
           </section>
 
-          <Button variant="danger" size="sm" icon={<Trash2 />} onClick={onRemove}>Remover jogo</Button>
+          {canEdit && (
+            <Button variant="danger" size="sm" icon={<Trash2 />} onClick={onRemove}>Remover jogo</Button>
+          )}
         </aside>
       </div>
 

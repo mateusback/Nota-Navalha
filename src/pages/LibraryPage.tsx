@@ -3,6 +3,7 @@ import { useDeferredValue, useMemo } from 'react'
 import { GameCard } from '@/components/game/GameCard'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { LibraryFilters } from '@/components/library/LibraryFilters'
+import { EditOnly } from '@/components/layout/EditOnly'
 import { Button, EmptyState } from '@/components/ui'
 import { useGames } from '@/hooks/useGames'
 import { useLibraryFilters } from '@/hooks/useLibraryFilters'
@@ -23,7 +24,11 @@ export function LibraryPage() {
       <PageHeader
         eyebrow={`${games.length} ${games.length === 1 ? 'jogo' : 'jogos'}`}
         title="Biblioteca"
-        actions={<Button variant="primary" icon={<Plus />} onClick={() => openAddGame()}>Adicionar</Button>}
+        actions={
+          <EditOnly>
+            <Button variant="primary" icon={<Plus />} onClick={() => openAddGame()}>Adicionar</Button>
+          </EditOnly>
+        }
       />
 
       <LibraryFilters filters={filters} options={options} active={active} onChange={setFilter} onReset={reset} />
@@ -39,12 +44,14 @@ export function LibraryPage() {
       ) : (
         <EmptyState
           title={games.length ? 'Nada com esses filtros' : 'Biblioteca vazia'}
-          description={games.length ? 'Tente afrouxar a busca.' : 'Adicione jogos pelo botão + ou com a tecla N.'}
+          description={games.length ? 'Tente afrouxar a busca.' : 'Os jogos aparecem aqui assim que forem adicionados.'}
           action={
             games.length ? (
               <Button onClick={reset}>Limpar filtros</Button>
             ) : (
-              <Button variant="primary" icon={<Plus />} onClick={() => openAddGame()}>Adicionar jogo</Button>
+              <EditOnly>
+                <Button variant="primary" icon={<Plus />} onClick={() => openAddGame()}>Adicionar jogo</Button>
+              </EditOnly>
             )
           }
         />

@@ -15,5 +15,7 @@ export interface HistoryEntry {
   gameTitle: string
   kind: HistoryKind
   message: string
+  /** Host the change is about (Nota Navalha entries). */
+  memberId?: string
   at: string
 }

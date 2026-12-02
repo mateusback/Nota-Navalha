@@ -3,10 +3,8 @@ import { Button, Field, Input, Select, Textarea } from '@/components/ui'
 import { MEMBERS, type MemberId } from '@/data/members'
 import { isFinished } from '@/data/statuses'
 import { todayISO } from '@/lib/format'
-import { gradeToPosition, positionToGrade } from '@/lib/grade'
 import { useJournalStore } from '@/store/useJournalStore'
-import type { Game, GamePatch, Grade } from '@/types'
-import { GradePicker } from './GradePicker'
+import type { Game, GamePatch } from '@/types'
 import { StatusPicker } from './StatusPicker'
 import { TagInput } from './TagInput'
 
@@ -17,12 +15,11 @@ interface GameEditFormProps {
 
 const toNumber = (value: string) => (value.trim() === '' ? undefined : Math.max(0, Number(value)))
 
-/** Edits everything personal about a game. Keeps a local draft until saved. */
+/** Edits the journal fields of a game (grades are set on the board). Keeps a local draft until saved. */
 export function GameEditForm({ game, onDone }: GameEditFormProps) {
   const updateGame = useJournalStore((s) => s.updateGame)
   const [draft, setDraft] = useState(() => ({
     status: game.status,
-    grade: game.position ? positionToGrade(game.position) : null,
     hoursPlayed: game.hoursPlayed?.toString() ?? '',
     estimatedHours: game.estimatedHours?.toString() ?? '',
     completedAt: game.completedAt ?? '',
@@ -35,8 +32,6 @@ export function GameEditForm({ game, onDone }: GameEditFormProps) {
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault()
-    const previousGrade = game.position ? positionToGrade(game.position) : null
-    const gradeChanged = JSON.stringify(previousGrade) !== JSON.stringify(draft.grade)
     const patch: GamePatch = {
       status: draft.status,
       hoursPlayed: toNumber(draft.hoursPlayed),
@@ -46,8 +41,6 @@ export function GameEditForm({ game, onDone }: GameEditFormProps) {
       tags: draft.tags,
       promise: draft.promise,
     }
-    // Only move the card when the grade actually changed, so a fine-tuned drag position survives.
-    if (gradeChanged) patch.position = draft.grade ? gradeToPosition(draft.grade as Grade) : null
     updateGame(game.id, patch)
     onDone()
   }
@@ -55,11 +48,6 @@ export function GameEditForm({ game, onDone }: GameEditFormProps) {
   return (
     <form onSubmit={onSubmit} className="space-y-6">
       <Field label="Status">{() => <StatusPicker value={draft.status} onChange={(s) => set('status', s)} />}</Field>
-
-      <div className="rounded-xl border border-white/[0.06] bg-ink-950/40 p-4">
-        <p className="eyebrow mb-4 text-[10px]">Nota Navalha</p>
-        <GradePicker value={draft.grade} onChange={(g) => set('grade', g)} />
-      </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Tempo zerado (h)">

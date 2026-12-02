@@ -1,7 +1,12 @@
 # Falha — Game Journal
 
 Diário de jogos minimalista com a identidade visual da Falha: **Nota Navalha**, **Promessas** e **Biblioteca**.
-Site 100% estático (GitHub Pages). Todos os dados ficam no `localStorage` do navegador.
+Site 100% estático (GitHub Pages). Duas formas de guardar os dados:
+
+- **Público (Supabase):** todo mundo vê os mesmos jogos, notas e reviews. Os três apresentadores
+  arrastam as próprias fotos no gráfico de cada jogo (só com a senha de edição) e qualquer visitante
+  deixa um voto, como no gráfico da live: `?` marca a nota mais votada e `%` mostra o mapa de calor.
+- **Local:** sem configurar nada, tudo fica no `localStorage` deste navegador.
 
 ## Rodando
 
@@ -21,6 +26,29 @@ A busca usa a API gratuita da [RAWG](https://rawg.io/apidocs) (o IGDB exige um s
 
 Sem chave, ainda dá para adicionar jogos pelo nome.
 
+## Dados públicos (Supabase)
+
+Não precisa de backend próprio. A *anon key* do Supabase é pública por design: ela só deixa
+**ler** (políticas RLS). Toda escrita passa por funções no banco que conferem a senha de edição
+(guardada com hash bcrypt num schema privado). Os votos são anônimos, um por navegador e jogo, e
+só a soma por casa é exposta.
+
+1. Crie um projeto grátis em [supabase.com](https://supabase.com).
+2. *SQL Editor*: cole e rode `supabase/schema.sql`.
+3. Ainda no SQL Editor, defina a senha de edição (troque o texto):
+   ```sql
+   insert into private.settings (id, edit_password_hash)
+   values (true, extensions.crypt('SUA-SENHA-AQUI', extensions.gen_salt('bf')))
+   on conflict (id) do update set edit_password_hash = excluded.edit_password_hash;
+   ```
+4. *Project Settings → API*: copie a **Project URL** e a **anon public key**.
+5. No GitHub: *Settings → Secrets and variables → Actions → Variables*, crie
+   `SUPABASE_URL` e `SUPABASE_ANON_KEY`. Rode o deploy de novo (ou faça um push).
+   Para testar localmente, ponha as mesmas em `.env` como `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`.
+
+No site, o cadeado no topo abre o **modo edição**. A senha fica salva só naquele navegador.
+Para levar dados que já estavam no navegador: exporte o JSON em Ajustes antes e importe depois de entrar no modo edição.
+
 ## Deploy no GitHub Pages
 
 1. Suba o projeto para um repositório no GitHub (branch `main`).
@@ -35,11 +63,11 @@ O app usa `HashRouter` e `base: './'`, então funciona em qualquer caminho (`usu
 | Tecla | Ação |
 | --- | --- |
 | `Ctrl/⌘ + K` | Buscar na biblioteca / navegar |
-| `N` | Adicionar jogo |
+| `N` | Adicionar jogo (modo edição) |
 | `1`–`5` | Home, Nota Navalha, Promessas, Biblioteca, Sobre |
 | `?` | Lista de atalhos |
-| Setas | Move o jogo focado na Nota Navalha (Shift = ajuste fino) |
-| `Del` | Tira o jogo focado do gráfico |
+| Setas | Move a foto focada no gráfico do jogo (Shift = ajuste fino) |
+| `Del` | Tira a nota da foto focada |
 
 ## Arquitetura
 
@@ -48,8 +76,8 @@ src/
   components/   UI por domínio (ui/ = design system, navalha/, game/, promises/…)
   pages/        Uma página por rota, só composição
   hooks/        Lógica reutilizável (busca, DnD, zoom, filtros na URL, atalhos, backup…)
-  services/     Fronteiras externas: storage, API de jogos, backup, imagem para compartilhar
-  store/        Zustand: journal (persistido), settings (persistido), ui (efêmero)
+  services/     Fronteiras externas: repositório (local ou Supabase), API de jogos, backup, imagem
+  store/        Zustand: journal (espelho do repositório), editor (senha), settings, ui
   lib/          Funções puras e testadas (nota, filtros, estatísticas, formatação)
   types/        Modelo de domínio
   data/         Constantes: status, membros, navegação, atalhos
@@ -58,11 +86,13 @@ src/
 
 **Decisões principais**
 
-- **Nota Navalha derivada da posição.** Cada jogo guarda só `position {x, y}` (0–1). A nota (`A9`) é sempre calculada por `lib/grade.ts`, então nunca há duas fontes de verdade.
-- **Trocar localStorage por Supabase:** implemente a interface `KeyValueStorage` (`services/storage/types.ts`) e exporte-a em `services/storage/index.ts`. Stores e componentes não mudam.
+- **Nota Navalha derivada da posição.** Cada jogo guarda a posição de cada apresentador (`ratings: { andre: {x, y}, … }`, 0–1). A nota (`A9`) e a média são sempre calculadas (`lib/grade.ts`, `lib/ratings.ts`), nunca guardadas.
+- **Repositório:** `services/repository` tem a mesma interface em duas versões (local e Supabase), escolhida pelas variáveis de ambiente. Stores e componentes não sabem qual está em uso. A escrita é otimista: a tela muda na hora e, se o banco recusar, avisa e recarrega.
 - **Outra API de jogos** (ex.: IGDB via proxy): implemente `GameProvider` (`services/games/types.ts`).
 - **Tema:** todas as cores, fontes, raios e sombras são tokens em `src/styles/index.css` (`@theme`).
 - **Membros das promessas:** `src/data/members.ts` + imagem em `src/assets/members/`.
 - **HowLongToBeat** não tem API pública/CORS: o tempo estimado vem do `playtime` da RAWG, é editável, e há link direto para o HLTB.
 
 Imagens de referência da identidade visual: `docs/reference/`.
+
+Dados de jogos fornecidos pela [RAWG](https://rawg.io).

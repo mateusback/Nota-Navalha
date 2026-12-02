@@ -1,99 +1,142 @@
 import { create } from 'zustand'
-import { createJSONStorage, persist } from 'zustand/middleware'
-import { createGame, isSameGame, normalizeGame } from '@/lib/game'
-import { clampPosition } from '@/lib/grade'
-import { storage, STORAGE_KEYS } from '@/services/storage'
+import { getMember, type MemberId } from '@/data/members'
+import { createGame, isSameGame } from '@/lib/game'
+import { clampPosition, formatGrade, positionToGrade } from '@/lib/grade'
+import { repository, RepositoryError } from '@/services/repository'
 import type { BoardPosition, Game, GameDraft, GamePatch, HistoryEntry, JournalSnapshot } from '@/types'
-import { appendHistory, describePatch, entry } from './history'
+import { getEditPassword, useEditorStore } from './useEditorStore'
+import { appendHistory, describePatch, entry, mergeHistoryEntry } from './history'
+import { useUiStore } from './useUiStore'
+
+type Status = 'idle' | 'loading' | 'ready' | 'error'
 
 interface JournalState {
   games: Record<string, Game>
   history: HistoryEntry[]
+  status: Status
+  error?: string
 }
 
 interface JournalActions {
+  /** Loads everything and listens to changes made by others. Call once. */
+  init(): () => void
+  reload(): Promise<void>
   /** Adds a game, or returns the existing one when it is already in the library. */
   addGame(draft: GameDraft): { game: Game; created: boolean }
   updateGame(id: string, patch: GamePatch): void
-  setPosition(id: string, position: BoardPosition | null): void
+  setRating(id: string, member: MemberId, position: BoardPosition | null): void
   removeGame(id: string): void
-  replaceAll(snapshot: JournalSnapshot): void
-  clearAll(): void
+  replaceAll(snapshot: JournalSnapshot): Promise<void>
 }
 
 export type JournalStore = JournalState & JournalActions
 
-const initialState: JournalState = { games: {}, history: [] }
+const byId = (games: Game[]) => Object.fromEntries(games.map((g) => [g.id, g]))
 
-export const useJournalStore = create<JournalStore>()(
-  persist(
-    (set, get) => ({
-      ...initialState,
+export const useJournalStore = create<JournalStore>()((set, get) => {
+  /**
+   * Optimistic write: the UI changes immediately; if the backend refuses,
+   * the user is told and the journal is reloaded from the source of truth.
+   */
+  function write(task: (password: string) => Promise<unknown>) {
+    task(getEditPassword()).catch((error: Error) => {
+      if (error instanceof RepositoryError && error.code === 'invalid-password') useEditorStore.getState().lock()
+      useUiStore.getState().toast(`Não foi possível salvar: ${error.message}`, { tone: 'error' })
+      void get().reload()
+    })
+  }
 
-      addGame(draft) {
-        const existing = Object.values(get().games).find((g) => isSameGame(g, draft))
-        if (existing) return { game: existing, created: false }
-        const game = createGame(draft)
-        set((s) => ({
-          games: { ...s.games, [game.id]: game },
-          history: appendHistory(s.history, [entry(game, 'added', 'Adicionado à biblioteca')]),
-        }))
-        return { game, created: true }
-      },
+  function log(entries: HistoryEntry[]) {
+    if (!entries.length) return
+    const { history, changed } = appendHistory(get().history, entries)
+    set({ history })
+    write((password) => repository.appendHistory(changed, password))
+  }
 
-      updateGame(id, patch) {
-        const current = get().games[id]
-        if (!current) return
-        const entries = describePatch(current, patch)
-        const updated: Game = { ...current, ...patch, id, updatedAt: new Date().toISOString() }
-        set((s) => ({
-          games: { ...s.games, [id]: updated },
-          history: appendHistory(s.history, entries),
-        }))
-      },
+  return {
+    games: {},
+    history: [],
+    status: 'idle',
 
-      setPosition(id, position) {
-        get().updateGame(id, { position: position ? clampPosition(position) : null })
-      },
-
-      removeGame(id) {
-        const game = get().games[id]
-        if (!game) return
-        set((s) => {
-          const { [id]: _removed, ...games } = s.games
-          return { games, history: appendHistory(s.history, [entry(game, 'removed', 'Removido da biblioteca')]) }
-        })
-      },
-
-      replaceAll(snapshot) {
-        const games = Object.fromEntries(snapshot.games.map((g) => [g.id, g]))
-        set({
-          games,
-          history: appendHistory(snapshot.history, [
-            entry(null, 'imported', `Backup importado (${snapshot.games.length} jogos)`),
-          ]),
-        })
-      },
-
-      clearAll() {
-        set(initialState)
-      },
-    }),
-    {
-      name: STORAGE_KEYS.journal,
-      version: 1,
-      storage: createJSONStorage(() => storage),
-      partialize: ({ games, history }) => ({ games, history }),
-      merge: (persisted, current) => {
-        const p = (persisted ?? {}) as Partial<JournalState>
-        const games = Object.fromEntries(
-          Object.values(p.games ?? {}).map((g) => {
-            const game = normalizeGame(g as unknown as Record<string, unknown>)
-            return [game.id, game]
+    init() {
+      void get().reload()
+      return repository.subscribe({
+        onGame: (game) => set((s) => ({ games: { ...s.games, [game.id]: game } })),
+        onGameDeleted: (id) =>
+          set((s) => {
+            const { [id]: _removed, ...games } = s.games
+            return { games }
           }),
-        )
-        return { ...current, games, history: p.history ?? [] }
-      },
+        onHistory: (incoming) => set((s) => ({ history: mergeHistoryEntry(s.history, incoming) })),
+      })
     },
-  ),
-)
+
+    async reload() {
+      if (get().status !== 'ready') set({ status: 'loading' })
+      try {
+        const { games, history } = await repository.load()
+        set({ games: byId(games), history, status: 'ready', error: undefined })
+      } catch (error) {
+        set({ status: 'error', error: (error as Error).message })
+      }
+    },
+
+    addGame(draft) {
+      const existing = Object.values(get().games).find((g) => isSameGame(g, draft))
+      if (existing) return { game: existing, created: false }
+      const game = createGame(draft)
+      set((s) => ({ games: { ...s.games, [game.id]: game } }))
+      write((password) => repository.upsertGame(game, password))
+      log([entry(game, 'added', 'Adicionado à biblioteca')])
+      return { game, created: true }
+    },
+
+    updateGame(id, patch) {
+      const current = get().games[id]
+      if (!current) return
+      const { ratings: _ignored, ...safePatch } = patch
+      const updatedAt = new Date().toISOString()
+      set((s) => ({ games: { ...s.games, [id]: { ...current, ...safePatch, id, updatedAt } } }))
+      write((password) => repository.patchGame(id, { ...safePatch, updatedAt }, password))
+      log(describePatch(current, safePatch))
+    },
+
+    setRating(id, member, position) {
+      const current = get().games[id]
+      if (!current) return
+      const ratings = { ...current.ratings }
+      if (position) ratings[member] = clampPosition(position)
+      else delete ratings[member]
+      set((s) => ({ games: { ...s.games, [id]: { ...current, ratings, updatedAt: new Date().toISOString() } } }))
+      write((password) => repository.setRating(id, member, position ? clampPosition(position) : null, password))
+      const name = getMember(member)?.name ?? member
+      log([
+        entry(
+          current,
+          'grade',
+          position ? `${name}: ${formatGrade(positionToGrade(position))}` : `${name} tirou a nota`,
+          member,
+        ),
+      ])
+    },
+
+    removeGame(id) {
+      const game = get().games[id]
+      if (!game) return
+      set((s) => {
+        const { [id]: _removed, ...games } = s.games
+        return { games }
+      })
+      write((password) => repository.deleteGame(id, password))
+      log([entry(game, 'removed', 'Removido da biblioteca')])
+    },
+
+    async replaceAll(snapshot) {
+      const { history } = appendHistory(snapshot.history, [
+        entry(null, 'imported', `Backup importado (${snapshot.games.length} jogos)`),
+      ])
+      await repository.replaceAll({ ...snapshot, history }, getEditPassword())
+      set({ games: byId(snapshot.games), history })
+    },
+  }
+})

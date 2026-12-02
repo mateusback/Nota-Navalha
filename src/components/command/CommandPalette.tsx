@@ -7,6 +7,7 @@ import { useGames } from '@/hooks/useGames'
 import { cn } from '@/lib/cn'
 import { matchesQuery } from '@/lib/filters'
 import { normalizeText } from '@/lib/format'
+import { useCanEdit } from '@/store/useEditorStore'
 import { useUiStore } from '@/store/useUiStore'
 
 interface CommandItem {
@@ -37,6 +38,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const games = useGames()
   const navigate = useNavigate()
   const openAddGame = useUiStore((s) => s.openAddGame)
+  const canEdit = useCanEdit()
   const listId = useId()
   const listRef = useRef<HTMLUListElement>(null)
 
@@ -63,7 +65,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         ),
         run: go(`/jogo/${g.id}`),
       }))
-    const actions: CommandItem[] = [
+    const actions: CommandItem[] = !canEdit ? [] : [
       {
         id: 'add',
         group: 'Ações',
@@ -84,7 +86,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         run: go(p.to),
       }))
     return [...gameItems, ...actions, ...pages]
-  }, [games, navigate, onClose, openAddGame, query])
+  }, [canEdit, games, navigate, onClose, openAddGame, query])
 
   useEffect(() => setActiveIndex(0), [query])
   useEffect(() => {

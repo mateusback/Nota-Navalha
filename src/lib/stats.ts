@@ -2,9 +2,11 @@ import { isFinished } from '@/data/statuses'
 import type { Game, Grade } from '@/types'
 import { getYear } from './format'
 import { positionToGrade, qualityToScore, scoreToQuality } from './grade'
+import { gamePosition, type RatingView } from './ratings'
 
-export function getGrade(game: Pick<Game, 'position'>): Grade | null {
-  return game.position ? positionToGrade(game.position) : null
+export function getGrade(game: Pick<Game, 'ratings'>, view: RatingView = 'average'): Grade | null {
+  const position = gamePosition(game, view)
+  return position ? positionToGrade(position) : null
 }
 
 export interface AverageGrade {
@@ -14,7 +16,7 @@ export interface AverageGrade {
 }
 
 export function averageGrade(games: Game[]): AverageGrade | null {
-  const grades = games.map(getGrade).filter((g): g is Grade => g !== null)
+  const grades = games.map((g) => getGrade(g)).filter((g): g is Grade => g !== null)
   if (!grades.length) return null
   const quality = grades.reduce((sum, g) => sum + qualityToScore(g.quality), 0) / grades.length
   const interest = grades.reduce((sum, g) => sum + g.interest, 0) / grades.length

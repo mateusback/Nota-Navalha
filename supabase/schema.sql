@@ -1,0 +1,288 @@
+-- =====================================================================
+-- Falha Game Journal — schema do Supabase
+--
+-- Como usar: Supabase → SQL Editor → cole este arquivo inteiro → Run.
+-- Pode rodar de novo sem perder dados (é idempotente).
+--
+-- Modelo de segurança (sem login, sem backend próprio):
+--   * Qualquer pessoa LÊ jogos e histórico (políticas de RLS "select").
+--   * Ninguém escreve direto nas tabelas. Toda escrita passa por funções
+--     SECURITY DEFINER que conferem a senha de edição (hash bcrypt na
+--     tabela private.settings, que a API não expõe).
+--   * Votos do público: 1 por navegador por jogo. A tabela de votos não é
+--     legível; o site só recebe o resumo agregado por célula.
+-- =====================================================================
+
+create extension if not exists pgcrypto with schema extensions;
+
+-- ---------------------------------------------------------------------
+-- Tabelas
+-- ---------------------------------------------------------------------
+create table if not exists public.games (
+  id uuid primary key,
+  data jsonb not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.history (
+  id uuid primary key,
+  game_id uuid,
+  data jsonb not null,
+  at timestamptz not null default now()
+);
+create index if not exists history_at_idx on public.history (at desc);
+
+create table if not exists public.votes (
+  game_id uuid not null references public.games (id) on delete cascade,
+  voter_id uuid not null,
+  x real not null check (x between 0 and 1),
+  y real not null check (y between 0 and 1),
+  updated_at timestamptz not null default now(),
+  primary key (game_id, voter_id)
+);
+
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+
+create table if not exists private.settings (
+  id boolean primary key default true check (id),
+  edit_password_hash text not null
+);
+
+-- ---------------------------------------------------------------------
+-- RLS: leitura pública, nenhuma escrita direta
+-- ---------------------------------------------------------------------
+alter table public.games enable row level security;
+alter table public.history enable row level security;
+alter table public.votes enable row level security;
+
+drop policy if exists "games are public" on public.games;
+create policy "games are public" on public.games for select using (true);
+
+drop policy if exists "history is public" on public.history;
+create policy "history is public" on public.history for select using (true);
+-- votes: sem política de select de propósito (só via vote_summary).
+
+-- ---------------------------------------------------------------------
+-- Helpers privados
+-- ---------------------------------------------------------------------
+create or replace function private.assert_editor(p_password text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not exists (
+    select 1 from private.settings s
+    where s.edit_password_hash = extensions.crypt(coalesce(p_password, ''), s.edit_password_hash)
+  ) then
+    raise exception 'invalid_password' using errcode = '28P01';
+  end if;
+end;
+$$;
+
+create or replace function private.clamp01(v real)
+returns real language sql immutable as $$ select least(1, greatest(0, v)) $$;
+
+-- ---------------------------------------------------------------------
+-- API pública (chamada pelo site via supabase.rpc)
+-- ---------------------------------------------------------------------
+create or replace function public.verify_edit_password(p_password text)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform private.assert_editor(p_password);
+  return true;
+exception when sqlstate '28P01' then
+  return false;
+end;
+$$;
+
+create or replace function public.upsert_game(p_password text, p_game jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform private.assert_editor(p_password);
+  insert into public.games (id, data)
+  values ((p_game ->> 'id')::uuid, p_game)
+  on conflict (id) do update set data = excluded.data, updated_at = now();
+end;
+$$;
+
+-- Mescla só os campos enviados. As notas (ratings) têm função própria,
+-- para que duas pessoas editando ao mesmo tempo não se sobrescrevam.
+create or replace function public.patch_game(p_password text, p_id uuid, p_patch jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform private.assert_editor(p_password);
+  update public.games
+     set data = data || (p_patch - 'id' - 'ratings' - 'createdAt'),
+         updated_at = now()
+   where id = p_id;
+end;
+$$;
+
+create or replace function public.set_rating(p_password text, p_id uuid, p_member text, p_x real, p_y real)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform private.assert_editor(p_password);
+  if p_member !~ '^[a-z0-9_-]{1,32}$' then
+    raise exception 'invalid_member';
+  end if;
+  update public.games
+     set data = case
+           when p_x is null or p_y is null then data #- array['ratings', p_member]
+           else jsonb_set(
+             data, '{ratings}',
+             coalesce(data -> 'ratings', '{}'::jsonb)
+               || jsonb_build_object(p_member, jsonb_build_object('x', private.clamp01(p_x), 'y', private.clamp01(p_y)))
+           )
+         end
+         || jsonb_build_object('updatedAt', to_jsonb(now())),
+         updated_at = now()
+   where id = p_id;
+end;
+$$;
+
+create or replace function public.delete_game(p_password text, p_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform private.assert_editor(p_password);
+  delete from public.games where id = p_id;
+end;
+$$;
+
+create or replace function public.append_history(p_password text, p_entries jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform private.assert_editor(p_password);
+  insert into public.history (id, game_id, data, at)
+  select (e ->> 'id')::uuid, nullif(e ->> 'gameId', '')::uuid, e, coalesce((e ->> 'at')::timestamptz, now())
+    from jsonb_array_elements(p_entries) e
+  on conflict (id) do update set data = excluded.data, at = excluded.at;
+  -- Mantém só as 1000 entradas mais recentes.
+  delete from public.history
+   where id in (select id from public.history order by at desc offset 1000);
+end;
+$$;
+
+-- Importação de backup: substitui tudo.
+create or replace function public.replace_all(p_password text, p_games jsonb, p_history jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform private.assert_editor(p_password);
+  delete from public.history where true;
+  delete from public.games where true;
+  insert into public.games (id, data)
+  select (g ->> 'id')::uuid, g from jsonb_array_elements(p_games) g;
+  perform public.append_history(p_password, p_history);
+end;
+$$;
+
+-- Voto do público. p_x/p_y nulos removem o voto.
+create or replace function public.cast_vote(p_game uuid, p_voter uuid, p_x real, p_y real)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if p_x is null or p_y is null then
+    delete from public.votes where game_id = p_game and voter_id = p_voter;
+  else
+    insert into public.votes (game_id, voter_id, x, y)
+    values (p_game, p_voter, private.clamp01(p_x), private.clamp01(p_y))
+    on conflict (game_id, voter_id)
+      do update set x = excluded.x, y = excluded.y, updated_at = now();
+  end if;
+end;
+$$;
+
+-- Resumo agregado: contagem por célula (linha 0 = A … 9 = J; coluna 0 = 1 … 9 = 10).
+create or replace function public.vote_summary(p_game uuid, p_voter uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'total', (select count(*) from public.votes where game_id = p_game),
+    'cells', coalesce((
+      select jsonb_agg(jsonb_build_object('row', r, 'col', c, 'count', n))
+        from (
+          select least(floor(y * 10), 9)::int as r, least(floor(x * 10), 9)::int as c, count(*)::int as n
+            from public.votes where game_id = p_game
+           group by 1, 2
+        ) cells
+    ), '[]'::jsonb),
+    'mine', (
+      select jsonb_build_object('x', x, 'y', y)
+        from public.votes where game_id = p_game and voter_id = p_voter
+    )
+  );
+$$;
+
+-- Só as funções acima são chamáveis pelo site.
+revoke execute on all functions in schema private from public, anon, authenticated;
+grant execute on function
+  public.verify_edit_password(text),
+  public.upsert_game(text, jsonb),
+  public.patch_game(text, uuid, jsonb),
+  public.set_rating(text, uuid, text, real, real),
+  public.delete_game(text, uuid),
+  public.append_history(text, jsonb),
+  public.replace_all(text, jsonb, jsonb),
+  public.cast_vote(uuid, uuid, real, real),
+  public.vote_summary(uuid, uuid)
+to anon, authenticated;
+
+-- ---------------------------------------------------------------------
+-- Tempo real: quem está com o site aberto vê as mudanças na hora.
+-- ---------------------------------------------------------------------
+do $$
+begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'games') then
+    alter publication supabase_realtime add table public.games;
+  end if;
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'history') then
+    alter publication supabase_realtime add table public.history;
+  end if;
+end;
+$$;
+
+-- =====================================================================
+-- DEFINA A SENHA DE EDIÇÃO (rode separadamente, trocando a senha):
+--
+-- insert into private.settings (edit_password_hash)
+-- values (extensions.crypt('TROQUE-ESTA-SENHA', extensions.gen_salt('bf')))
+-- on conflict (id) do update set edit_password_hash = excluded.edit_password_hash;
+-- =====================================================================

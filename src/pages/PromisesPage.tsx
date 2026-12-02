@@ -2,6 +2,7 @@ import { AnimatePresence } from 'framer-motion'
 import { Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { EditOnly } from '@/components/layout/EditOnly'
 import { PromiseCard } from '@/components/promises/PromiseCard'
 import { PromiseProgress } from '@/components/promises/PromiseProgress'
 import { Button, EmptyState, Select } from '@/components/ui'
@@ -52,9 +53,11 @@ export function PromisesPage() {
               <option value="">Todos</option>
               {MEMBERS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
             </Select>
-            <Button variant="primary" icon={<Plus />} onClick={() => openAddGame({ status: 'owned', promise: { year } })}>
-              Nova promessa
-            </Button>
+            <EditOnly>
+              <Button variant="primary" icon={<Plus />} onClick={() => openAddGame({ status: 'owned', promise: { year } })}>
+                Nova promessa
+              </Button>
+            </EditOnly>
           </>
         }
       />
@@ -72,7 +75,13 @@ export function PromisesPage() {
           className="mt-14"
           title={`Nenhuma promessa para ${year}`}
           description="Escolha os jogos que você jura terminar este ano."
-          action={<Button variant="primary" icon={<Plus />} onClick={() => openAddGame({ status: 'owned', promise: { year } })}>Nova promessa</Button>}
+          action={
+            <EditOnly>
+              <Button variant="primary" icon={<Plus />} onClick={() => openAddGame({ status: 'owned', promise: { year } })}>
+                Nova promessa
+              </Button>
+            </EditOnly>
+          }
         />
       )}
     </>

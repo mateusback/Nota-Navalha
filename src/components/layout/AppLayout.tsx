@@ -3,11 +3,13 @@ import { useEffect } from 'react'
 import { useLocation, useOutlet } from 'react-router'
 import { AddGameDialog } from '@/components/add-game/AddGameDialog'
 import { CommandPalette } from '@/components/command/CommandPalette'
-import { GameDetailsModal } from '@/components/game/GameDetailsModal'
 import { ShareDialog } from '@/components/share/ShareDialog'
+import { EditModeDialog } from '@/components/settings/EditModeDialog'
 import { ShortcutsDialog } from '@/components/settings/ShortcutsDialog'
 import { Toaster } from '@/components/ui'
 import { useGlobalShortcuts } from '@/hooks/useGlobalShortcuts'
+import { useJournalStore } from '@/store/useJournalStore'
+import { JournalStatus } from './JournalStatus'
 import { Footer } from './Footer'
 import { Header } from './Header'
 
@@ -15,6 +17,9 @@ export function AppLayout() {
   const location = useLocation()
   const outlet = useOutlet()
   useGlobalShortcuts()
+
+  // Load the journal once and keep it in sync with changes made by others.
+  useEffect(() => useJournalStore.getState().init(), [])
 
   useEffect(() => {
     window.scrollTo({ top: 0 })
@@ -39,14 +44,14 @@ export function AppLayout() {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.22, ease: 'easeOut' }}
         >
-          {outlet}
+          <JournalStatus>{outlet}</JournalStatus>
         </motion.main>
       </AnimatePresence>
       <Footer />
 
       <CommandPalette />
       <AddGameDialog />
-      <GameDetailsModal />
+      <EditModeDialog />
       <ShareDialog />
       <ShortcutsDialog />
       <Toaster />
