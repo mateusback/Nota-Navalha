@@ -64,6 +64,11 @@ drop policy if exists "history is public" on public.history;
 create policy "history is public" on public.history for select using (true);
 -- votes: sem política de select de propósito (só via vote_summary).
 
+-- Permissões explícitas (projetos com "Grant API access automatically" desligado):
+-- visitantes só podem LER jogos e histórico; nada de escrita direta nem acesso aos votos.
+revoke all on public.games, public.history, public.votes from anon, authenticated;
+grant select on public.games, public.history to anon, authenticated;
+
 -- ---------------------------------------------------------------------
 -- Helpers privados
 -- ---------------------------------------------------------------------
