@@ -24,11 +24,11 @@ export function AboutPage() {
               <em>interesse</em>: de 1 (desinteressante) a 10 (interessante). Um jogo pode ser muito bem feito e não
               despertar nada, ou cheio de defeitos e impossível de largar. A nota é a combinação, como <strong>B8</strong>.
             </p>
-            <h2>Seus dados</h2>
+            <h2>Diário público</h2>
             <p>
-              Tudo fica salvo no seu navegador (localStorage). Nada vai para servidor nenhum. Use{' '}
-              <Link to="/ajustes">Exportar JSON</Link> de vez em quando para ter um backup, ou para levar o diário para
-              outro computador.
+              Todo mundo vê os mesmos jogos, notas e promessas. André, Jota e Back arrastam a própria foto no gráfico
+              de cada jogo; quem visita deixa o seu voto clicando no gráfico. Dá para baixar tudo em{' '}
+              <Link to="/ajustes">Exportar JSON</Link>.
             </p>
           </div>
 

@@ -14,5 +14,5 @@ export const BOARD_CARD = {
   coverHeight: 54,
 } as const
 
-/** Diameter (px) of a host avatar sticker on the board. */
-export const AVATAR_SIZE = 52
+/** Size (px) of a host sticker on the board. */
+export const AVATAR_SIZE = 64

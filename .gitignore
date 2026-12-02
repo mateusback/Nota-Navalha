@@ -4,3 +4,6 @@ dist
 .env
 .DS_Store
 *.tsbuildinfo
+dist-e2e
+test-results
+playwright-report

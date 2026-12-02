@@ -44,9 +44,16 @@ export interface GameMetadata {
   website?: string
 }
 
+/** How a promise got on the list: a host recommended it, or the dice chose it. */
+export type PromisePick = 'recommended' | 'dice'
+
 export interface PromiseInfo {
   year: number
+  /** Who promised to play it. */
   member?: MemberId
+  pick?: PromisePick
+  /** The host who recommended it (when pick is "recommended"). */
+  recommendedBy?: MemberId
 }
 
 /** One Nota Navalha per host. A host without an entry has not graded the game. */

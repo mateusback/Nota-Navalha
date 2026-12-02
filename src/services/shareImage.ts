@@ -237,36 +237,28 @@ function drawBoard(ctx: Ctx, x: number, y: number, size: number) {
   ctx.restore()
 }
 
-/** Each host's face as a sticker at their grade, like the Falha posts. */
+/** Each host's die-cut sticker at their grade, like the Falha posts. */
 async function drawAvatars(ctx: Ctx, game: Game, x: number, y: number, size: number) {
-  const radius = 40
+  const side = Math.round(size * 0.115)
   for (const [memberId, position] of ratingEntries(game.ratings)) {
     const member = getMember(memberId)
     if (!member) continue
     const cx = x + position.x * size
     const cy = y + position.y * size
-    ctx.save()
-    ctx.shadowColor = 'rgba(0,0,0,0.6)'
-    ctx.shadowBlur = 18
-    ctx.shadowOffsetY = 6
-    ctx.fillStyle = C.paper
-    ctx.beginPath()
-    ctx.arc(cx, cy, radius + 5, 0, Math.PI * 2)
-    ctx.fill()
-    ctx.restore()
     try {
-      const img = await loadImage(member.avatar)
+      const img = await loadImage(member.sticker)
       ctx.save()
-      ctx.beginPath()
-      ctx.arc(cx, cy, radius, 0, Math.PI * 2)
-      ctx.clip()
-      // Same crop as the UI sticker: zoom in on the face.
-      const zoom = 1.35
-      const d = radius * 2 * zoom
-      ctx.drawImage(img, cx - d / 2, cy - d / 2, d, d)
+      ctx.shadowColor = 'rgba(0,0,0,0.55)'
+      ctx.shadowBlur = 14
+      ctx.shadowOffsetY = 5
+      ctx.drawImage(img, cx - side / 2, cy - side / 2, side, side)
       ctx.restore()
     } catch {
-      // Missing avatar: the white disc alone still marks the spot.
+      // Missing sticker: a white dot still marks the spot.
+      ctx.fillStyle = C.paper
+      ctx.beginPath()
+      ctx.arc(cx, cy, 10, 0, Math.PI * 2)
+      ctx.fill()
     }
   }
 }

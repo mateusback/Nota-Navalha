@@ -5,14 +5,18 @@ import {
   TouchSensor,
   useSensor,
   useSensors,
+  type Modifier,
   type CollisionDetection,
   type DragEndEvent,
+  type DragMoveEvent,
   type DragStartEvent,
 } from '@dnd-kit/core'
-import { useCallback, useState, type RefObject } from 'react'
+import { getEventCoordinates } from '@dnd-kit/utilities'
+import { useCallback, useRef, useState, type RefObject } from 'react'
 import { getMember, type MemberId } from '@/data/members'
 import { clampPosition, formatGrade, positionToGrade } from '@/lib/grade'
 import { useJournalStore } from '@/store/useJournalStore'
+import type { BoardPosition } from '@/types'
 
 export const BOARD_DROP_ID = 'navalha-board'
 export const RAIL_DROP_ID = 'navalha-rail'
@@ -23,17 +27,47 @@ const collisionDetection: CollisionDetection = (args) => {
   return hits.length ? hits : rectIntersection(args)
 }
 
+/** The dragged sticker is centred on the pointer, wherever it was grabbed. */
+export const centerOnPointer: Modifier = ({ activatorEvent, draggingNodeRect, activeNodeRect, transform }) => {
+  const start = activatorEvent && getEventCoordinates(activatorEvent)
+  if (!start || !draggingNodeRect || !activeNodeRect) return transform
+  return {
+    ...transform,
+    x: transform.x + start.x - activeNodeRect.left - draggingNodeRect.width / 2,
+    y: transform.y + start.y - activeNodeRect.top - draggingNodeRect.height / 2,
+  }
+}
+
+interface PointerEventLike {
+  activatorEvent: Event
+  delta: { x: number; y: number }
+}
+
+/** Where the pointer is, as a 0…1 board position (null when outside the board). */
+function boardPosition({ activatorEvent, delta }: PointerEventLike, board: HTMLElement | null): BoardPosition | null {
+  const start = getEventCoordinates(activatorEvent)
+  const box = board?.getBoundingClientRect()
+  if (!start || !box) return null
+  const x = (start.x + delta.x - box.left) / box.width
+  const y = (start.y + delta.y - box.top) / box.height
+  return x < 0 || x > 1 || y < 0 || y > 1 ? null : { x, y }
+}
+
 /**
- * Drag & drop of the hosts' avatars on one game's board. The drop point is
- * the centre of the avatar, converted to a 0…1 position inside the board.
+ * Drag & drop of the hosts' stickers on one game's board. The drop point is
+ * the pointer (the sticker is centred on it); while dragging, `hover` follows
+ * it so the board can light up the target cell.
  */
 export function useAvatarDnd(
-  gameId: string,
+  gameId: string | undefined,
   boardRef: RefObject<HTMLElement | null>,
   onMoved?: (message: string) => void,
 ) {
   const setRating = useJournalStore((s) => s.setRating)
   const [activeId, setActiveId] = useState<MemberId | null>(null)
+  const [hover, setHover] = useState<BoardPosition | null>(null)
+  const [landed, setLanded] = useState<{ member: MemberId; at: number } | null>(null)
+  const lastCell = useRef('')
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 4 } }),
@@ -41,17 +75,36 @@ export function useAvatarDnd(
     useSensor(TouchSensor, { activationConstraint: { delay: 160, tolerance: 6 } }),
   )
 
-  const onDragStart = useCallback(
-    (event: DragStartEvent) => setActiveId((event.active.data.current?.member as MemberId | undefined) ?? null),
-    [],
+  const onDragStart = useCallback((event: DragStartEvent) => {
+    setActiveId((event.active.data.current?.member as MemberId | undefined) ?? null)
+    lastCell.current = ''
+    navigator.vibrate?.(8)
+  }, [])
+
+  const onDragMove = useCallback(
+    (event: DragMoveEvent) => {
+      const position = boardPosition(event, boardRef.current)
+      // Only re-render when the cell under the sticker changes.
+      const cell = position ? formatGrade(positionToGrade(position)) : ''
+      if (cell === lastCell.current) return
+      lastCell.current = cell
+      if (cell) navigator.vibrate?.(4)
+      setHover(position)
+    },
+    [boardRef],
   )
-  const onDragCancel = useCallback(() => setActiveId(null), [])
+
+  const reset = useCallback(() => {
+    setActiveId(null)
+    setHover(null)
+  }, [])
 
   const onDragEnd = useCallback(
-    ({ active, over }: DragEndEvent) => {
-      setActiveId(null)
+    (event: DragEndEvent) => {
+      const { active, over } = event
+      reset()
       const member = active.data.current?.member as MemberId | undefined
-      if (!member) return
+      if (!member || !gameId) return
       const name = getMember(member)?.name ?? member
 
       if (over?.id === RAIL_DROP_ID) {
@@ -59,19 +112,15 @@ export function useAvatarDnd(
         onMoved?.(`${name} tirou a nota`)
         return
       }
-      const rect = active.rect.current.translated
-      const board = boardRef.current?.getBoundingClientRect()
-      if (over?.id !== BOARD_DROP_ID || !rect || !board) return
-
-      const position = clampPosition({
-        x: (rect.left + rect.width / 2 - board.left) / board.width,
-        y: (rect.top + rect.height / 2 - board.top) / board.height,
-      })
-      setRating(gameId, member, position)
-      onMoved?.(`${name}: nota ${formatGrade(positionToGrade(position))}`)
+      const position = over?.id === BOARD_DROP_ID ? boardPosition(event, boardRef.current) : null
+      if (!position) return
+      const clamped = clampPosition(position)
+      setRating(gameId, member, clamped)
+      setLanded({ member, at: Date.now() })
+      onMoved?.(`${name}: nota ${formatGrade(positionToGrade(clamped))}`)
     },
-    [boardRef, gameId, onMoved, setRating],
+    [boardRef, gameId, onMoved, reset, setRating],
   )
 
-  return { sensors, collisionDetection, activeId, onDragStart, onDragEnd, onDragCancel }
+  return { sensors, collisionDetection, activeId, hover, landed, onDragStart, onDragMove, onDragEnd, onDragCancel: reset }
 }

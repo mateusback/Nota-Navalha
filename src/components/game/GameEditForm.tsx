@@ -97,14 +97,42 @@ export function GameEditForm({ game, onDone }: GameEditFormProps) {
                 <Select
                   id={id}
                   value={draft.promise?.member ?? ''}
-                  onChange={(e) =>
-                    set('promise', { ...draft.promise!, member: (e.target.value || undefined) as MemberId | undefined })
-                  }
+                  onChange={(e) => {
+                    const member = (e.target.value || undefined) as MemberId | undefined
+                    // A host does not recommend a game to himself.
+                    const recommendedBy = draft.promise?.recommendedBy === member ? undefined : draft.promise?.recommendedBy
+                    set('promise', { ...draft.promise!, member, recommendedBy })
+                  }}
                 >
                   <option value="">Ninguém em especial</option>
                   {MEMBERS.map((m) => (
                     <option key={m.id} value={m.id}>{m.name}</option>
                   ))}
+                </Select>
+              )}
+            </Field>
+            <Field label="Como entrou na lista" className="sm:col-span-2">
+              {(id) => (
+                <Select
+                  id={id}
+                  value={draft.promise?.pick === 'dice' ? 'dice' : (draft.promise?.recommendedBy ?? '')}
+                  onChange={(e) => {
+                    const value = e.target.value
+                    set(
+                      'promise',
+                      value === 'dice'
+                        ? { ...draft.promise!, pick: 'dice', recommendedBy: undefined }
+                        : value
+                          ? { ...draft.promise!, pick: 'recommended', recommendedBy: value as MemberId }
+                          : { ...draft.promise!, pick: undefined, recommendedBy: undefined },
+                    )
+                  }}
+                >
+                  <option value="">Não informado</option>
+                  {MEMBERS.filter((m) => m.id !== draft.promise?.member).map((m) => (
+                    <option key={m.id} value={m.id}>Recomendação de {m.name}</option>
+                  ))}
+                  <option value="dice">Escolhido no dado 🎲</option>
                 </Select>
               )}
             </Field>

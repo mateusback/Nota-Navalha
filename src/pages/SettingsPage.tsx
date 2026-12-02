@@ -1,9 +1,10 @@
-import { Trash2 } from 'lucide-react'
+import { FlaskConical, Trash2 } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { ApiKeyPanel } from '@/components/settings/ApiKeyPanel'
 import { BackupPanel } from '@/components/settings/BackupPanel'
 import { Button } from '@/components/ui'
+import { demoGames } from '@/data/demo'
 import { useGames } from '@/hooks/useGames'
 import { repository } from '@/services/repository'
 import { createSnapshot } from '@/services/backup'
@@ -42,6 +43,12 @@ export function SettingsPage() {
     }
   }
 
+  const onDemo = async () => {
+    if (games.length && !window.confirm('Substituir os dados deste navegador pelos jogos de exemplo?')) return
+    await replaceAll(createSnapshot(demoGames(), []))
+    toast('Jogos de exemplo carregados', { tone: 'success' })
+  }
+
   return (
     <>
       <PageHeader
@@ -67,6 +74,16 @@ export function SettingsPage() {
       >
         <BackupPanel canImport={canEdit} />
       </Panel>
+      {!shared && (
+        <Panel
+          title="Dados de exemplo"
+          description="Para testar localmente: jogos com notas, votos e promessas de cada apresentador. Só neste navegador."
+        >
+          <Button icon={<FlaskConical />} onClick={() => void onDemo()}>
+            Carregar exemplo
+          </Button>
+        </Panel>
+      )}
       {canEdit ? (
         <Panel title="Apagar tudo" description="Remove todos os jogos, notas e o histórico. Não dá para desfazer.">
           <Button variant="danger" icon={<Trash2 />} onClick={() => void onClear()} disabled={!games.length}>

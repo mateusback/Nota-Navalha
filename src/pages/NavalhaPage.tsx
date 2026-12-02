@@ -1,34 +1,35 @@
 import { Plus } from 'lucide-react'
-import { PageHeader } from '@/components/layout/PageHeader'
-import { OverviewBoard } from '@/components/navalha/OverviewBoard'
-import { Button, EmptyState } from '@/components/ui'
+import { useMemo } from 'react'
+import { Navigate } from 'react-router'
+import { EditOnly } from '@/components/layout/EditOnly'
+import { GameNavalha } from '@/components/navalha/GameNavalha'
+import { NavalhaHeader } from '@/components/navalha/NavalhaHeader'
+import { Button } from '@/components/ui'
 import { useGames } from '@/hooks/useGames'
-import { useCanEdit } from '@/store/useEditorStore'
 import { useUiStore } from '@/store/useUiStore'
 
+/** /nota-navalha opens the chart of the most recently touched game, with the hosts ready to drag. */
 export function NavalhaPage() {
   const games = useGames()
-  const canEdit = useCanEdit()
   const openAddGame = useUiStore((s) => s.openAddGame)
-  const add = canEdit && (
-    <Button variant="primary" icon={<Plus />} onClick={() => openAddGame({ status: 'completed' })}>
-      Adicionar
-    </Button>
-  )
+  const latest = useMemo(() => [...games].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0], [games])
+
+  if (latest) return <Navigate to={`/nota-navalha/${latest.id}`} replace />
 
   return (
     <>
-      <PageHeader
-        eyebrow="Qualidade × Interesse"
+      <NavalhaHeader
+        mode="game"
         title="Nota Navalha"
-        description="Quão bom é, de A a J. Quão interessante é, de 1 a 10. Cada jogo aparece na média dos apresentadores; abra um jogo para ver a nota de cada um e deixar o seu voto."
-        actions={add}
+        actions={
+          <EditOnly>
+            <Button variant="primary" icon={<Plus />} onClick={() => openAddGame({ status: 'completed' })}>
+              Adicionar jogo
+            </Button>
+          </EditOnly>
+        }
       />
-      {games.length ? (
-        <OverviewBoard games={games} />
-      ) : (
-        <EmptyState title="Nenhum jogo ainda" description="Os jogos aparecem aqui assim que forem adicionados." action={add} />
-      )}
+      <GameNavalha />
     </>
   )
 }

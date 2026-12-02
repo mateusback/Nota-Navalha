@@ -28,7 +28,7 @@ export function BoardViewport({ toolbar, children }: BoardViewportProps) {
       </div>
       <div
         ref={scrollRef}
-        className="-mx-5 overflow-auto px-10 py-12 sm:mx-0 sm:rounded-[var(--radius-card)] sm:border sm:border-white/[0.04] sm:bg-ink-950 sm:px-14"
+        className="-mx-5 overflow-auto px-10 py-12 sm:mx-0 concrete sm:rounded-[var(--radius-card)] sm:px-14"
         style={{ touchAction: 'pan-x pan-y' }}
       >
         {children(zoom.zoom)}

@@ -57,7 +57,12 @@ export function normalizeGame(raw: Record<string, unknown> | GameDraft): Game {
     tags: asStrings(r.tags),
     promise:
       promise && typeof promise.year === 'number'
-        ? { year: promise.year, member: promise.member }
+        ? {
+            year: promise.year,
+            member: promise.member,
+            pick: promise.pick === 'dice' || promise.pick === 'recommended' ? promise.pick : undefined,
+            recommendedBy: promise.pick === 'dice' ? undefined : promise.recommendedBy,
+          }
         : null,
   }
 }

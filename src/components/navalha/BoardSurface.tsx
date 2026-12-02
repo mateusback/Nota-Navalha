@@ -9,12 +9,14 @@ interface BoardSurfaceProps {
   /** Clicks on empty space, as a 0…1 position (used for public votes). */
   onPointClick?: (position: BoardPosition) => void
   highlighted?: boolean
+  /** Max width at 100% zoom. */
+  maxWidth?: string
   children?: ReactNode
 }
 
-/** The square Nota Navalha board: grid, axes and whatever sits on top. */
+/** The square Nota Navalha board: dark grid in a grey frame, as in the Falha posts. */
 export const BoardSurface = forwardRef<HTMLDivElement, BoardSurfaceProps>(function BoardSurface(
-  { zoom, label, onPointClick, highlighted, children },
+  { zoom, label, onPointClick, highlighted, maxWidth = 'min(100%, 820px, 100dvh - 220px)', children },
   ref,
 ) {
   const onClick = (event: MouseEvent<HTMLDivElement>) => {
@@ -30,15 +32,17 @@ export const BoardSurface = forwardRef<HTMLDivElement, BoardSurfaceProps>(functi
       aria-label={label}
       onClick={onClick}
       className={cn(
-        'grain relative mx-auto aspect-square rounded-[6px] border bg-ink-900 transition-colors duration-300',
-        highlighted ? 'border-white/25' : 'border-white/10',
+        'relative mx-auto aspect-square bg-[#151617] [container-type:inline-size] transition-shadow duration-300',
         onPointClick && 'cursor-crosshair',
       )}
       style={{
-        width: `calc(${zoom} * min(100%, 820px, 100dvh - 220px))`,
+        width: `calc(${zoom} * ${maxWidth})`,
         // Fits the screen at 100%; zooming in makes it scroll.
         minWidth: zoom > 1 ? `${320 * zoom}px` : undefined,
-        boxShadow: '0 0 0 6px var(--color-ink-850), var(--shadow-lift)',
+        // Grey frame with a thin light rule inside, as in the posts.
+        boxShadow: highlighted
+          ? 'inset 0 0 0 1.5px rgb(255 255 255 / 0.55), 0 0 0 max(4px, 0.9cqw) #4a4d4f, 0 0 0 calc(max(4px, 0.9cqw) + 1px) rgb(255 255 255 / 0.35), 0 30px 60px -20px rgb(0 0 0 / 0.7)'
+          : 'inset 0 0 0 1.5px rgb(255 255 255 / 0.35), 0 0 0 max(4px, 0.9cqw) #3a3c3e, 0 30px 60px -20px rgb(0 0 0 / 0.7)',
       }}
     >
       <BoardGrid />
