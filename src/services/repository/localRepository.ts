@@ -145,6 +145,23 @@ export function createLocalRepository(): JournalRepository {
       }
       return out
     },
+    async clearPublicVotes(scope, year) {
+      if (scope === 'navalha') {
+        const all = await read<StoredVotes>(VOTES_KEY, {})
+        const n = Object.values(all).reduce((sum, byVoter) => sum + Object.keys(byVoter).length, 0)
+        await storage.setItem(VOTES_KEY, JSON.stringify({}))
+        return n
+      }
+      const all = await read<StoredAwardVotes>(AWARD_VOTES_KEY, {})
+      let n = 0
+      for (const y of Object.keys(all)) {
+        if (year !== null && Number(y) !== year) continue
+        for (const byVoter of Object.values(all[y])) n += Object.keys(byVoter).length
+        delete all[y]
+      }
+      await storage.setItem(AWARD_VOTES_KEY, JSON.stringify(all))
+      return n
+    },
   }
 }
 

@@ -27,3 +27,20 @@ describe('layoutStickers', () => {
     expect(placed.every((p) => p.scale === 1)).toBe(true)
   })
 })
+
+describe('layoutStickers with the public vote', () => {
+  it('puts the hosts in a row and the public pill below when they share a cell', () => {
+    const c = { x: 0.65, y: 0.25 }
+    const out = layoutStickers({ andre: c, jota: c, falha: c }, c)
+    const pub = out.find((p) => p.member === 'public')!
+    const hosts = out.filter((p) => p.member !== 'public')
+    expect(hosts).toHaveLength(3)
+    for (const h of hosts) expect(h.display.y).toBeLessThan(pub.display.y)
+    expect(new Set(hosts.map((h) => h.display.x.toFixed(4))).size).toBe(3)
+  })
+
+  it('keeps the public sticker full size when alone', () => {
+    const out = layoutStickers({ andre: { x: 0.15, y: 0.15 } }, { x: 0.85, y: 0.85 })
+    expect(out.find((p) => p.member === 'public')!.scale).toBe(1)
+  })
+})

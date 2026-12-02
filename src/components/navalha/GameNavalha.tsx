@@ -95,6 +95,7 @@ export function GameNavalha({ game }: { game?: Game }) {
   const handSize = Math.max(38, boardWidth * 0.095)
   const hoverGrade = dnd.hover ? formatGrade(positionToGrade(dnd.hover)) : null
   const publicGrade = top ? formatGrade(positionToGrade(cellCenter(top.row, top.col))) : null
+  const placements = game ? layoutStickers(ratings, top ? cellCenter(top.row, top.col) : null) : []
   const recentlyLanded = dnd.landed && Date.now() - dnd.landed.at < 1200 ? dnd.landed.member : null
 
   return (
@@ -145,11 +146,11 @@ export function GameNavalha({ game }: { game?: Game }) {
 
           <NavalhaPoster game={game}>
             <DroppableBoard boardRef={boardRef} onPointClick={game ? (p) => void vote(p) : undefined}>
-              <VoteLayer summary={summary} top={top} showPercent={showPercent} />
+              <VoteLayer summary={summary} top={top} placement={placements.find((p) => p.member === 'public') ?? null} showPercent={showPercent} />
               <DropPreview hover={dnd.hover} />
               {game &&
-                layoutStickers(ratings).map((placed) => {
-                  const member = getMember(placed.member)
+                placements.map((placed) => {
+                  const member = placed.member === 'public' ? undefined : getMember(placed.member)
                   return member ? (
                     <BoardAvatar
                       key={member.id}

@@ -116,5 +116,8 @@ export function createSupabaseRepository(url: string, anonKey: string): JournalR
       const raw = (await check(db.rpc('award_votes_summary', { p_year: year, p_voter: voterId }))) as AwardVotes | null
       return { counts: raw?.counts ?? {}, mine: raw?.mine ?? {} }
     },
+    async clearPublicVotes(scope, year, password) {
+      return ((await check(db.rpc('clear_public_votes', { p_password: password, p_scope: scope, p_year: year }))) as number | null) ?? 0
+    },
   }
 }

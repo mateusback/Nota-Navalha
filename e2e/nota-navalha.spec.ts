@@ -53,7 +53,7 @@ test('visitante vota clicando no gráfico e vê o "?" da nota mais votada', asyn
   // Locator clicks scroll the spot into view first.
   await board.click({ position: { x: box.width * 0.15, y: box.height * 0.85 } })
   await expect(page.getByText(/Seu voto: I2/)).toBeVisible()
-  await expect(page.getByRole('img', { name: /Voto do público: I2/ })).toBeVisible()
+  await expect(page.getByRole('img', { name: /Público: I2/ })).toBeVisible()
   await page.getByRole('button', { name: 'Remover meu voto' }).click()
   await expect(page.getByText('Nenhum voto do público ainda')).toBeVisible()
 })

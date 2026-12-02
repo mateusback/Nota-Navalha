@@ -1,6 +1,7 @@
 -- =====================================================================
 -- Bolão do The Game Awards. Rode uma vez no Supabase → SQL Editor → Run.
 -- Pode rodar de novo sem perder dados. (Também está no schema.sql.)
+-- Inclui também a limpeza dos votos do público (Ajustes → Votos do público).
 --
 --   * awards: um registro por ano com os palpites dos apresentadores,
 --     os vencedores e as capas. Leitura pública; escrita só com a senha.
@@ -155,8 +156,33 @@ as $$
   );
 $$;
 
+-- Quem edita limpa os votos do público: 'navalha' (todos os jogos) ou 'bolao' (um ano).
+-- Devolve quantos votos foram apagados.
+create or replace function public.clear_public_votes(p_password text, p_scope text, p_year int default null)
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  n int;
+begin
+  perform private.assert_editor(p_password);
+  if p_scope = 'navalha' then
+    delete from public.votes where true;
+  elsif p_scope = 'bolao' then
+    delete from public.award_votes where p_year is null or year = p_year;
+  else
+    raise exception 'invalid_scope';
+  end if;
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+
 revoke execute on all functions in schema private from public, anon, authenticated;
 grant execute on function
+  public.clear_public_votes(text, text, int),
   public.set_award_pick(text, int, text, text, text),
   public.set_award_winner(text, int, text, text),
   public.set_award_covers(text, int, jsonb),

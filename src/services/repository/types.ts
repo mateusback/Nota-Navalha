@@ -44,6 +44,9 @@ export interface JournalRepository {
   setAwardCovers(year: number, covers: Record<string, string>, password: string): Promise<void>
   castAwardVote(year: number, voterId: string, category: string, nominee: string | null): Promise<void>
   awardVotes(year: number, voterId: string): Promise<AwardVotes>
+
+  /** Editors wipe the public's votes: every game's chart, or one bolão year. Returns how many were removed. */
+  clearPublicVotes(scope: 'navalha' | 'bolao', year: number | null, password: string): Promise<number>
 }
 
 export class RepositoryError extends Error {
