@@ -1,3 +1,4 @@
+import wordmark from '@/assets/brand/falha-wordmark.webp'
 import { memo } from 'react'
 import { BOARD_AXES, BOARD_SIZE } from '@/data/board'
 import { cn } from '@/lib/cn'
@@ -7,31 +8,33 @@ const STEPS = Array.from({ length: BOARD_SIZE }, (_, i) => i)
 const pct = (i: number) => `${(i + 0.5) * (100 / BOARD_SIZE)}%`
 
 /** Trapezoid plate attached to the frame, as the BOM / RUIM tabs of the posts. */
+/**
+ * Axis label tab, like the posters: a trapezoid that sits on the board edge,
+ * wide side against the grid. The side tabs are the same tab turned 90°, so
+ * all four match (left reads bottom-to-top, right top-to-bottom).
+ */
 function EdgeTab({ children, side }: { children: string; side: 'top' | 'bottom' | 'left' | 'right' }) {
-  const vertical = side === 'left' || side === 'right'
+  // A zero-size anchor at the middle of the edge; the tab is centred on it,
+  // turned so its narrow side points outward, then pushed out by half its height.
+  const anchor = {
+    top: 'top-0 left-1/2',
+    bottom: 'top-full left-1/2',
+    left: 'top-1/2 left-0',
+    right: 'top-1/2 left-full',
+  }[side]
+  const turn = { top: 0, bottom: 180, left: -90, right: 90 }[side]
   return (
-    <span
-      aria-hidden
-      className={cn(
-        'poster-tab pointer-events-none absolute z-[2] text-[max(10px,2.3cqw)] whitespace-nowrap',
-        side === 'top' && 'top-0 left-1/2 -translate-x-1/2 -translate-y-full',
-        side === 'bottom' && 'bottom-0 left-1/2 -translate-x-1/2 translate-y-full',
-        side === 'left' && 'top-1/2 left-0 -translate-x-full -translate-y-1/2',
-        side === 'right' && 'top-1/2 right-0 translate-x-full -translate-y-1/2',
-        vertical ? 'px-[0.35em] py-[1.4em] [writing-mode:vertical-rl]' : 'px-[1.4em] pt-[0.15em] pb-[0.1em]',
-        side === 'left' && 'rotate-180',
-      )}
-      style={{
-        clipPath:
-          side === 'top'
-            ? 'polygon(0.7em 0, calc(100% - 0.7em) 0, 100% 100%, 0 100%)'
-            : side === 'bottom'
-              ? 'polygon(0 0, 100% 0, calc(100% - 0.7em) 100%, 0.7em 100%)'
-              : // Rotated 180° on the left, so both vertical tabs use the same shape.
-                'polygon(0 0, 100% 0.7em, 100% calc(100% - 0.7em), 0 100%)',
-      }}
-    >
-      {children}
+    <span aria-hidden className={cn('pointer-events-none absolute z-[2] size-0', anchor)}>
+      <span
+        className="absolute top-0 left-0 block bg-[#2d2f30] px-[1.5em] pt-[0.2em] pb-[0.12em] font-[family-name:var(--font-display)] text-[max(10px,2.2cqw)] leading-[1.25] font-semibold tracking-[0.06em] whitespace-nowrap text-white uppercase"
+        style={{
+          transform: `translate(-50%, -50%) rotate(${turn}deg) translateY(-50%)`,
+          clipPath: 'polygon(0.8em 0, calc(100% - 0.8em) 0, 100% 100%, 0 100%)',
+        }}
+      >
+        {/* Bottom tab is upside down after the turn: flip the text back. */}
+        <span className={cn('block', side === 'bottom' && 'rotate-180')}>{children}</span>
+      </span>
     </span>
   )
 }
@@ -40,10 +43,12 @@ function EdgeTab({ children, side }: { children: string; side: 'top' | 'bottom' 
 export function BigWordmark({ className }: { className?: string }) {
   return (
     <div aria-hidden className={cn('pointer-events-none absolute inset-0 overflow-hidden', className)}>
-      <div className="absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 -rotate-[18deg] flex-col items-center font-serif leading-[0.78] text-white">
-        <span className="text-[34cqw]">FALHA</span>
-        <span className="-scale-y-100 text-[34cqw]">FALHA</span>
-      </div>
+      <img
+        src={wordmark}
+        alt=""
+        draggable={false}
+        className="absolute top-1/2 left-1/2 w-[150cqw] max-w-none -translate-x-1/2 -translate-y-1/2 -rotate-[18deg]"
+      />
     </div>
   )
 }

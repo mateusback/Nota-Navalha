@@ -44,8 +44,8 @@ export interface GameMetadata {
   website?: string
 }
 
-/** How a promise got on the list: a host recommended it, or the dice chose it. */
-export type PromisePick = 'recommended' | 'dice'
+/** How a promise got on the list: another host recommended it, or the host picked it themselves. */
+export type PromisePick = 'recommended' | 'personal'
 
 export interface PromiseInfo {
   year: number

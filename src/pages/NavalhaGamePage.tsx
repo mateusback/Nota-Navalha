@@ -2,7 +2,7 @@ import { Plus } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { EditOnly } from '@/components/layout/EditOnly'
 import { GameNavalha } from '@/components/navalha/GameNavalha'
-import { GameStrip } from '@/components/navalha/NavalhaNav'
+import { GameSwitcher } from '@/components/navalha/GameSwitcher'
 import { NavalhaHeader } from '@/components/navalha/NavalhaHeader'
 import { EmptyState, IconButton } from '@/components/ui'
 import { useGame, useGames } from '@/hooks/useGames'
@@ -38,7 +38,7 @@ export function NavalhaGamePage() {
         }
       />
       <div className="mb-8">
-        <GameStrip games={games} activeId={game.id} />
+        <GameSwitcher games={games} activeId={game.id} />
       </div>
       <GameNavalha key={game.id} game={game} />
     </>

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Dices, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { HostAvatar } from '@/components/navalha/HostAvatar'
 import { MEMBERS, type Member, type MemberId } from '@/data/members'
@@ -10,10 +10,10 @@ import { useUiStore } from '@/store/useUiStore'
 import type { Game, PromiseInfo } from '@/types'
 import { PromiseCard } from './PromiseCard'
 
-/** Order inside a column: recommendations (in host order), then the rest, the dice last. */
+/** Order inside a column: recommendations (in host order), then the rest, the personal pick last. */
 const rank = (game: Game) => {
   const p = game.promise
-  if (p?.pick === 'dice') return 99
+  if (p?.pick === 'personal') return 99
   if (p?.recommendedBy) return MEMBERS.findIndex((m) => m.id === p.recommendedBy)
   return 50
 }
@@ -21,12 +21,12 @@ const rank = (game: Game) => {
 interface Slot {
   key: string
   label: string
-  dice: boolean
+  personal: boolean
   promise: PromiseInfo
   recommender?: Member
 }
 
-/** The expected promises still missing: one recommendation from each other host and one dice pick. */
+/** The expected promises still missing: one recommendation from each other host and one personal pick. */
 function missingSlots(member: Member, year: number, games: Game[]): Slot[] {
   const slots: Slot[] = []
   for (const other of MEMBERS) {
@@ -34,13 +34,13 @@ function missingSlots(member: Member, year: number, games: Game[]): Slot[] {
     slots.push({
       key: other.id,
       label: `Recomendação de ${other.name}`,
-      dice: false,
+      personal: false,
       recommender: other,
       promise: { year, member: member.id as MemberId, pick: 'recommended', recommendedBy: other.id as MemberId },
     })
   }
-  if (!games.some((g) => g.promise?.pick === 'dice')) {
-    slots.push({ key: 'dice', label: 'Escolha do dado', dice: true, promise: { year, member: member.id as MemberId, pick: 'dice' } })
+  if (!games.some((g) => g.promise?.pick === 'personal')) {
+    slots.push({ key: 'personal', label: 'Escolha pessoal', personal: true, recommender: member, promise: { year, member: member.id as MemberId, pick: 'personal' } })
   }
   return slots
 }
@@ -51,11 +51,7 @@ function EmptySlot({ slot }: { slot: Slot }) {
   const content = (
     <>
       <span className="flex items-center justify-center">
-        {slot.dice ? (
-          <Dices className="size-7 text-white/50" aria-hidden />
-        ) : (
-          slot.recommender && <HostAvatar member={slot.recommender} size={40} muted />
-        )}
+        {slot.recommender && <HostAvatar member={slot.recommender} size={40} muted />}
       </span>
       <span className="text-[12px] text-white/60">{slot.label}</span>
       {canEdit && (
@@ -84,7 +80,7 @@ function EmptySlot({ slot }: { slot: Slot }) {
   )
 }
 
-/** Editors can add as many promises as they like: from anyone, or another dice roll. */
+/** Editors can add as many promises as they like: from anyone, or another personal pick. */
 function AddMore({ member, year }: { member: Member; year: number }) {
   const openAddGame = useUiStore((s) => s.openAddGame)
   const [open, setOpen] = useState(false)
@@ -120,8 +116,8 @@ function AddMore({ member, year }: { member: Member; year: number }) {
                   <HostAvatar member={m} size={22} /> Recomendação de {m.name}
                 </button>
               ))}
-              <button type="button" className={cn(chip, 'pl-2.5')} onClick={() => add({ ...base, pick: 'dice' })}>
-                <Dices className="size-4" aria-hidden /> Dado
+              <button type="button" className={chip} onClick={() => add({ ...base, pick: 'personal' })}>
+                <HostAvatar member={member} size={22} /> Escolha pessoal
               </button>
               <button type="button" className={cn(chip, 'pl-3')} onClick={() => add(base)}>
                 Outra

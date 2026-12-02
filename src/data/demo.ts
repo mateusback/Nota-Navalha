@@ -49,12 +49,12 @@ export function demoGames(): Game[] {
     make('Rematch', 'playing', {}, null, { andre: { shelf: 'backlog' }, falha: { shelf: 'wishlist' } }),
     make('Jedi: Fallen Order', 'playing', {}, { member: 'andre', pick: 'recommended', recommendedBy: 'jota' }),
     make('Code Vein', 'completed', {}, { member: 'andre', pick: 'recommended', recommendedBy: 'falha' }),
-    make("Majora's Mask", 'owned', {}, { member: 'andre', pick: 'dice' }),
+    make("Majora's Mask", 'owned', {}, { member: 'andre', pick: 'personal' }),
     make('Jusant', 'completed', {}, { member: 'jota', pick: 'recommended', recommendedBy: 'andre' }),
     make('Hollow Knight: Silksong', 'playing', {}, { member: 'jota', pick: 'recommended', recommendedBy: 'falha' }),
-    make('The Last of Us Part I', 'owned', {}, { member: 'jota', pick: 'dice' }),
+    make('The Last of Us Part I', 'owned', {}, { member: 'jota', pick: 'personal' }),
     make("Baldur's Gate 3", 'playing', {}, { member: 'falha', pick: 'recommended', recommendedBy: 'andre' }),
     make('Prince of Persia: The Lost Crown', 'wishlist', {}, { member: 'falha', pick: 'recommended', recommendedBy: 'jota' }),
-    make('BioShock', 'owned', {}, { member: 'falha', pick: 'dice' }),
+    make('BioShock', 'owned', {}, { member: 'falha', pick: 'personal' }),
   ]
 }

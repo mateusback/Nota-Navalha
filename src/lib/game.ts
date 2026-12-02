@@ -62,8 +62,14 @@ export function normalizeGame(raw: Record<string, unknown> | GameDraft): Game {
         ? {
             year: promise.year,
             member: promise.member,
-            pick: promise.pick === 'dice' || promise.pick === 'recommended' ? promise.pick : undefined,
-            recommendedBy: promise.pick === 'dice' ? undefined : promise.recommendedBy,
+            // 'dice' was the first name of the personal pick.
+            pick:
+              promise.pick === 'personal' || (promise.pick as string) === 'dice'
+                ? 'personal'
+                : promise.pick === 'recommended'
+                  ? 'recommended'
+                  : undefined,
+            recommendedBy: promise.pick === 'recommended' ? promise.recommendedBy : undefined,
           }
         : null,
   }

@@ -17,20 +17,20 @@ test('mostra uma coluna por apresentador, com as vagas que faltam', async ({ pag
   const jota = page.getByRole('region', { name: 'Promessas de Jota' })
   await expect(jota.getByText('Jusant').first()).toBeVisible()
   await expect(jota.getByText('Recomendação de Back')).toBeVisible()
-  await expect(jota.getByText('Escolha do dado')).toBeVisible()
+  await expect(jota.getByText('Escolha pessoal')).toBeVisible()
 })
 
 test('o status muda direto no cartão e conta como cumprida', async ({ page }) => {
   await page.goto('/#/promessas')
   await page.getByLabel('Status de Jusant').selectOption('completed')
-  await expect(page.getByText('Cumprida', { exact: true })).toBeVisible()
+  await expect(page.getByText('Zerado', { exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Promessas de Jota' }).getByText('1/1 cumprida')).toBeVisible()
   expect((await stored(page)).status).toBe('completed')
 })
 
 test('a vaga vazia abre a busca já preenchida para a promessa', async ({ page }) => {
   await page.goto('/#/promessas')
-  await page.getByRole('region', { name: 'Promessas de Jota' }).getByRole('button', { name: /Escolha do dado/ }).click()
+  await page.getByRole('region', { name: 'Promessas de Jota' }).getByRole('button', { name: /Escolha pessoal/ }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
 })
 

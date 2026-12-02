@@ -10,7 +10,7 @@ export function Footer() {
     <footer className="mt-32 border-t border-white/[0.05]">
       <div className="mx-auto flex max-w-7xl flex-col gap-6 px-5 py-10 text-[13px] text-ink-500 sm:flex-row sm:items-center sm:justify-between sm:px-8">
         <div className="flex items-center gap-4">
-          <Logo className="text-xl text-ink-400" />
+          <Logo className="text-xl opacity-50" />
           <span>
             Game Journal · {repository.kind === 'supabase' ? 'diário público' : 'dados salvos apenas neste navegador'} · dados de
             jogos por{' '}

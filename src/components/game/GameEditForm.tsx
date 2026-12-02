@@ -115,13 +115,13 @@ export function GameEditForm({ game, onDone }: GameEditFormProps) {
               {(id) => (
                 <Select
                   id={id}
-                  value={draft.promise?.pick === 'dice' ? 'dice' : (draft.promise?.recommendedBy ?? '')}
+                  value={draft.promise?.pick === 'personal' ? 'personal' : (draft.promise?.recommendedBy ?? '')}
                   onChange={(e) => {
                     const value = e.target.value
                     set(
                       'promise',
-                      value === 'dice'
-                        ? { ...draft.promise!, pick: 'dice', recommendedBy: undefined }
+                      value === 'personal'
+                        ? { ...draft.promise!, pick: 'personal', recommendedBy: undefined }
                         : value
                           ? { ...draft.promise!, pick: 'recommended', recommendedBy: value as MemberId }
                           : { ...draft.promise!, pick: undefined, recommendedBy: undefined },
@@ -132,7 +132,7 @@ export function GameEditForm({ game, onDone }: GameEditFormProps) {
                   {MEMBERS.filter((m) => m.id !== draft.promise?.member).map((m) => (
                     <option key={m.id} value={m.id}>Recomendação de {m.name}</option>
                   ))}
-                  <option value="dice">Escolhido no dado 🎲</option>
+                  <option value="personal">Escolha pessoal</option>
                 </Select>
               )}
             </Field>
