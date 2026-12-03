@@ -5,8 +5,11 @@ test.beforeEach(async ({ page }) => {
   await seed(page, [game({ ratings: { andre: { x: 0.85, y: 0.25 } } })])
 })
 
-test('abre direto no gráfico do jogo, com as fotos para arrastar', async ({ page }) => {
+test('abre na escolha do jogo e o card leva ao gráfico, com as fotos para arrastar', async ({ page }) => {
   await page.goto('/#/nota-navalha')
+  const picker = page.getByRole('region', { name: 'Escolher jogo' })
+  await expect(picker).toBeVisible()
+  await picker.getByRole('link', { name: /^Hollow Knight, média C9/ }).click()
   await expect(page).toHaveURL(new RegExp(`nota-navalha/${GAME_ID}`))
   await expect(page.getByRole('heading', { name: 'Hollow Knight' })).toBeVisible()
   await expect(page.getByRole('button', { name: /Jota: arraste para o gráfico/ })).toBeVisible()
