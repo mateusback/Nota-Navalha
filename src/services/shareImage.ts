@@ -1,40 +1,82 @@
+import wordmarkSrc from '@/assets/brand/falha-wordmark.webp'
+import concreteSrc from '@/assets/textures/concrete-noise.webp'
+import forestSrc from '@/assets/textures/forest-noise.webp'
 import { BOARD_AXES, BOARD_SIZE } from '@/data/board'
 import { getMember } from '@/data/members'
-import { toRoman } from '@/lib/format'
 import { formatGrade } from '@/lib/grade'
 import { resizeImage } from '@/lib/image'
 import { layoutStickers } from '@/lib/stickers'
 import { getGrade } from '@/lib/stats'
-import { QUALITY_LETTERS, type Game, type Grade } from '@/types'
+import { QUALITY_LETTERS, type Game } from '@/types'
 
 /** Instagram portrait (4:5). */
 export const SHARE_SIZE = { width: 1080, height: 1350 } as const
 
+/** Same faces as the site: Oswald for every label, Bodoni for the fallback cover. */
+const DISPLAY = '"Oswald Variable", "Bebas Neue", "Arial Narrow", sans-serif'
 const SERIF = '"Bodoni Moda Variable", "Didot", Georgia, serif'
-const SANS = '"Inter Variable", system-ui, sans-serif'
-const C = {
-  forest: '#0F3227',
-  deep: '#06130d',
-  paper: '#F3F1EC',
-  ink100: '#ECEDEA',
-  ink300: '#AEB3AF',
-  ink400: '#838985',
-  ink500: '#565C58',
-  line: 'rgba(255,255,255,0.08)',
-}
-const M = 80 // outer margin
-const LOGO_CUT_ABOVE_BASELINE = 0.01
+/** Grey concrete of the Nota Navalha posts, or the green of the "Promessas" artwork. */
+const THEMES = {
+  grey: {
+    noise: concreteSrc,
+    base: '#55585a',
+    glow: ['#6a6d6f', '#3e4143'],
+    shade: [0.18, 0.14],
+    light: [0.07, 0.06],
+    plate: '#2d2f30',
+    frame: '#3a3c3e',
+    board: '#151617',
+  },
+  forest: {
+    noise: forestSrc,
+    base: '#0f3227',
+    glow: ['#1c5541', '#0b261d'],
+    shade: [0.22, 0.16],
+    light: [0.05, 0.04],
+    plate: '#0b1d16',
+    frame: '#123a2d',
+    board: '#08140f',
+  },
+} as const
+type Theme = (typeof THEMES)[keyof typeof THEMES]
+const THEME: Theme = THEMES.forest
+const PLATE = THEME.plate
+
+/** Layout of the post, after docs/reference/NotaREF*.jpg. */
+const BOARD = 880
+const BOARD_X = (SHARE_SIZE.width - BOARD) / 2
+const BOARD_Y = 96
+/** 1% of the board, the unit the on-screen board is drawn in (cqw). */
+const CQ = BOARD / 100
+const FRAME = 8
+const BANNER_W = 550
+const BANNER_PAD = 15
+/** The posts' banner is wider than 16:9. */
+const BANNER_RATIO = 2
+const BANNER_Y = 1046
 
 type Ctx = CanvasRenderingContext2D
+type Drawable = HTMLImageElement | ImageBitmap
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image()
-    img.crossOrigin = 'anonymous'
     img.onload = () => resolve(img)
     img.onerror = reject
     img.src = src
   })
+}
+
+/**
+ * Loads a remote picture so the canvas may export it. RAWG's CDN only sends
+ * CORS headers when the request carries an Origin, and the browser would
+ * otherwise reuse the copy the page already loaded through a plain <img>
+ * (without those headers), which taints the canvas. A fresh CORS fetch avoids it.
+ */
+async function loadRemote(src: string): Promise<Drawable> {
+  const response = await fetch(src, { mode: 'cors', cache: 'reload' })
+  if (!response.ok) throw new Error(`HTTP ${response.status}`)
+  return createImageBitmap(await response.blob())
 }
 
 function setSpacing(ctx: Ctx, px: number) {
@@ -42,221 +84,232 @@ function setSpacing(ctx: Ctx, px: number) {
   ;(ctx as Ctx & { letterSpacing?: string }).letterSpacing = `${px}px`
 }
 
-function roundedRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath()
-  ctx.roundRect(x, y, w, h, r)
+/** A CSS `linear-gradient(<deg>, …)` over the whole canvas. */
+function cssLinear(ctx: Ctx, deg: number, stops: [number, string][]) {
+  const { width: w, height: h } = SHARE_SIZE
+  const a = (deg * Math.PI) / 180
+  const dx = Math.sin(a)
+  const dy = -Math.cos(a)
+  const half = (Math.abs(w * dx) + Math.abs(h * dy)) / 2
+  const g = ctx.createLinearGradient(w / 2 - dx * half, h / 2 - dy * half, w / 2 + dx * half, h / 2 + dy * half)
+  for (const [at, color] of stops) g.addColorStop(at, color)
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, w, h)
 }
 
-function wrapLines(ctx: Ctx, text: string, maxWidth: number, maxLines: number): string[] {
-  const words = text.split(/\s+/)
-  const lines: string[] = []
-  let line = ''
-  for (const word of words) {
-    const test = line ? `${line} ${word}` : word
-    if (ctx.measureText(test).width > maxWidth && line) {
-      lines.push(line)
-      line = word
-      if (lines.length === maxLines) break
-    } else {
-      line = test
-    }
-  }
-  if (lines.length < maxLines && line) lines.push(line)
-  if (lines.length === maxLines && words.join(' ') !== lines.join(' ')) {
-    let last = lines[maxLines - 1]
-    while (ctx.measureText(`${last}…`).width > maxWidth && last.length) last = last.slice(0, -1)
-    lines[maxLines - 1] = `${last.trimEnd()}…`
-  }
-  return lines
+/** Hard-edged band, as in `transparent 0 38%, color 38% 52%, transparent 52%`. */
+function band(color: string, from: number, to: number): [number, string][] {
+  return [
+    [from, 'rgba(0,0,0,0)'],
+    [from, color],
+    [to, color],
+    [to, 'rgba(0,0,0,0)'],
+  ]
 }
 
-function drawBackground(ctx: Ctx) {
-  const { width, height } = SHARE_SIZE
-  const gradient = ctx.createLinearGradient(0, 0, width, height)
-  gradient.addColorStop(0, C.forest)
-  gradient.addColorStop(1, C.deep)
-  ctx.fillStyle = gradient
-  ctx.fillRect(0, 0, width, height)
-
-  // Brand watermark
+/** The mirrored FALHA wordmark, huge and tilted, centred on a box. */
+function drawWordmark(ctx: Ctx, wordmark: Drawable, cx: number, cy: number, width: number, alpha: number) {
+  const height = (width * wordmark.height) / wordmark.width
   ctx.save()
-  ctx.globalAlpha = 0.045
+  ctx.globalAlpha = alpha
+  ctx.translate(cx, cy)
+  ctx.rotate((-18 * Math.PI) / 180)
+  ctx.drawImage(wordmark, -width / 2, -height / 2, width, height)
+  ctx.restore()
+}
+
+/** Grey concrete of the posts (same recipe as the `.concrete` class). */
+function drawConcrete(ctx: Ctx, noise: Drawable, wordmark: Drawable) {
+  const { width: w, height: h } = SHARE_SIZE
+  ctx.fillStyle = THEME.base
+  ctx.fillRect(0, 0, w, h)
+
+  const radial = ctx.createRadialGradient(w * 0.3, h * 0.2, 0, w * 0.3, h * 0.2, Math.hypot(w, h) * 0.85)
+  radial.addColorStop(0, THEME.glow[0])
+  radial.addColorStop(1, THEME.glow[1])
+  ctx.fillStyle = radial
+  ctx.fillRect(0, 0, w, h)
+
+  cssLinear(ctx, 161, band(`rgba(255,255,255,${THEME.light[1]})`, 0.68, 0.83))
+  cssLinear(ctx, 32, [
+    ...band(`rgba(0,0,0,${THEME.shade[0]})`, 0, 0.22),
+    ...band(`rgba(0,0,0,${THEME.shade[1]})`, 0.61, 0.74),
+  ])
+  cssLinear(ctx, 118, band(`rgba(255,255,255,${THEME.light[0]})`, 0.38, 0.52))
+
+  ctx.save()
+  ctx.globalCompositeOperation = 'overlay'
+  ctx.fillStyle = ctx.createPattern(noise, 'repeat')!
+  ctx.fillRect(0, 0, w, h)
+  ctx.restore()
+
+  ctx.save()
+  ctx.globalCompositeOperation = 'overlay'
+  drawWordmark(ctx, wordmark, w / 2, h / 2, w * 1.5, 0.4)
+  // Offset passes fill the corners like the repeated letters of the posts.
+  drawWordmark(ctx, wordmark, w * 0.1, h * 0.95, w * 1.3, 0.28)
+  drawWordmark(ctx, wordmark, w * 0.95, h * 0.05, w * 1.3, 0.28)
+  ctx.restore()
+}
+
+/** Dark plate with condensed caps, like "NOTA NAVALHA" and the axis tabs. */
+function plateText(ctx: Ctx, text: string, size: number, spacing: number) {
+  ctx.font = `600 ${size}px ${DISPLAY}`
+  setSpacing(ctx, spacing)
+  return ctx.measureText(text.toUpperCase()).width
+}
+
+function drawPosterTab(ctx: Ctx, text: string, x: number, y: number, size: number, align: 'left' | 'right' = 'left', maxWidth = Infinity) {
+  const padX = size * 0.34
+  const height = size * 1.35
+  let label = text.toUpperCase()
+  let w = plateText(ctx, label, size, size * 0.04)
+  while (w + padX * 2 > maxWidth && label.length > 1) {
+    label = label.slice(0, -1)
+    w = ctx.measureText(`${label.trimEnd()}…`).width
+    if (w + padX * 2 <= maxWidth) label = `${label.trimEnd()}…`
+  }
+  const left = align === 'left' ? x : x - w - padX * 2
+  ctx.fillStyle = PLATE
+  ctx.fillRect(left, y, w + padX * 2, height)
   ctx.fillStyle = '#fff'
-  ctx.font = `400 170px ${SERIF}`
-  ctx.rotate(-0.14)
-  for (let y = -100; y < height + 300; y += 190) {
-    for (let x = -300 + ((y / 190) % 2) * 160; x < width + 300; x += 640) ctx.fillText('FALHA', x, y)
-  }
-  ctx.restore()
-
-  // Grain
-  const tile = document.createElement('canvas')
-  tile.width = tile.height = 128
-  const tctx = tile.getContext('2d')!
-  const data = tctx.createImageData(128, 128)
-  for (let i = 0; i < data.data.length; i += 4) {
-    const v = Math.random() * 255
-    data.data[i] = data.data[i + 1] = data.data[i + 2] = v
-    data.data[i + 3] = 14
-  }
-  tctx.putImageData(data, 0, 0)
-  ctx.fillStyle = ctx.createPattern(tile, 'repeat')!
-  ctx.fillRect(0, 0, width, height)
+  ctx.textBaseline = 'middle'
+  ctx.textAlign = 'left'
+  ctx.fillText(label, left + padX, y + height / 2 + size * 0.03)
+  ctx.textBaseline = 'alphabetic'
 }
 
-function drawLogo(ctx: Ctx, x: number, baseline: number, size: number) {
-  // Same construction as <Logo>: the letters are cut just above the baseline
-  // and the upper part is reflected below the cut.
-  const cut = baseline - size * LOGO_CUT_ABOVE_BASELINE
-  ctx.save()
-  ctx.fillStyle = C.ink100
-  ctx.font = `500 ${size}px ${SERIF}`
-  setSpacing(ctx, -size * 0.01)
-  const w = ctx.measureText('FALHA').width
+/**
+ * Axis tab: a trapezoid on the middle of a board edge, wide side against the
+ * grid. Drawn upright above the edge, then turned (as the on-screen EdgeTab).
+ */
+function drawEdgeTab(ctx: Ctx, text: string, side: 'top' | 'bottom' | 'left' | 'right') {
+  const size = 2.2 * CQ
+  const label = text.toUpperCase()
+  const textW = plateText(ctx, label, size, size * 0.06)
+  const w = textW + size * 3
+  const h = size * 1.57
+  const slant = size * 0.8
+  const anchor = {
+    top: [BOARD_X + BOARD / 2, BOARD_Y],
+    bottom: [BOARD_X + BOARD / 2, BOARD_Y + BOARD],
+    left: [BOARD_X, BOARD_Y + BOARD / 2],
+    right: [BOARD_X + BOARD, BOARD_Y + BOARD / 2],
+  }[side]
+  const turn = { top: 0, bottom: 180, left: -90, right: 90 }[side]
 
   ctx.save()
+  ctx.translate(anchor[0], anchor[1])
+  ctx.rotate((turn * Math.PI) / 180)
+  ctx.fillStyle = PLATE
   ctx.beginPath()
-  ctx.rect(x - 4, cut - size, w + 8, size)
-  ctx.clip()
-  ctx.fillText('FALHA', x, baseline)
-  ctx.restore()
-
-  ctx.beginPath()
-  ctx.rect(x - 4, cut, w + 8, size)
-  ctx.clip()
-  ctx.translate(0, 2 * cut)
-  ctx.scale(1, -1)
-  ctx.globalAlpha = 0.8
-  ctx.fillText('FALHA', x, baseline)
-  ctx.restore()
-  return w
-}
-
-async function drawCover(ctx: Ctx, game: Game, x: number, y: number, w: number, h: number) {
-  ctx.save()
-  roundedRect(ctx, x, y, w, h, 26)
-  ctx.clip()
-  ctx.fillStyle = '#131614'
-  ctx.fillRect(x, y, w, h)
-  const src = resizeImage(game.bannerUrl ?? game.coverUrl, 1280)
-  let drawn = false
-  if (src) {
-    try {
-      const img = await loadImage(src)
-      const scale = Math.max(w / img.width, h / img.height)
-      const iw = img.width * scale
-      const ih = img.height * scale
-      ctx.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih)
-      drawn = true
-    } catch {
-      // CORS or network failure: fall through to the typographic cover.
-    }
-  }
-  if (!drawn) {
-    ctx.fillStyle = C.forest
-    ctx.fillRect(x, y, w, h)
-    ctx.fillStyle = C.ink300
-    ctx.font = `400 64px ${SERIF}`
-    ctx.textAlign = 'center'
-    ctx.fillText(game.title, x + w / 2, y + h / 2 + 20, w - 80)
-    ctx.textAlign = 'left'
-  }
-  ctx.restore()
-  ctx.strokeStyle = 'rgba(255,255,255,0.14)'
-  ctx.lineWidth = 2
-  roundedRect(ctx, x + 1, y + 1, w - 2, h - 2, 25)
-  ctx.stroke()
-}
-
-function drawBoard(ctx: Ctx, x: number, y: number, size: number) {
-  const cell = size / BOARD_SIZE
-  ctx.save()
-  ctx.fillStyle = 'rgba(9,10,9,0.62)'
-  roundedRect(ctx, x, y, size, size, 8)
+  ctx.moveTo(-w / 2 + slant, -h)
+  ctx.lineTo(w / 2 - slant, -h)
+  ctx.lineTo(w / 2, 0)
+  ctx.lineTo(-w / 2, 0)
+  ctx.closePath()
   ctx.fill()
-  ctx.strokeStyle = 'rgba(255,255,255,0.18)'
-  ctx.lineWidth = 2
-  ctx.stroke()
-
-  ctx.strokeStyle = C.line
-  ctx.lineWidth = 1.2
-  for (let i = 1; i < BOARD_SIZE; i++) {
-    ctx.beginPath()
-    ctx.moveTo(x + cell * i, y)
-    ctx.lineTo(x + cell * i, y + size)
-    ctx.moveTo(x, y + cell * i)
-    ctx.lineTo(x + size, y + cell * i)
-    ctx.stroke()
-  }
-  ctx.strokeStyle = 'rgba(236,237,234,0.7)'
-  ctx.lineWidth = 2.5
-  ctx.beginPath()
-  ctx.moveTo(x + size / 2, y)
-  ctx.lineTo(x + size / 2, y + size)
-  ctx.moveTo(x, y + size / 2)
-  ctx.lineTo(x + size, y + size / 2)
-  ctx.stroke()
-
-  // Scale markers: letters on the vertical axis, numbers on the horizontal one.
-  ctx.fillStyle = C.ink300
-  ctx.font = `600 15px ${SANS}`
+  ctx.translate(0, -h / 2)
+  if (side === 'bottom') ctx.rotate(Math.PI)
+  ctx.fillStyle = '#fff'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  setSpacing(ctx, 0)
-  for (let i = 0; i < BOARD_SIZE; i++) {
-    const centre = cell * (i + 0.5)
-    const letterX = i < BOARD_SIZE / 2 ? x + size / 2 + 18 : x + size / 2 - 18
-    ctx.fillText(QUALITY_LETTERS[i], letterX, y + centre)
-    const numberY = i < BOARD_SIZE / 2 ? y + size / 2 - 18 : y + size / 2 + 18
-    ctx.fillText(String(i + 1), x + centre, numberY)
-  }
-
-  // Edge labels
-  ctx.fillStyle = C.ink100
-  ctx.font = `700 14px ${SANS}`
-  setSpacing(ctx, 4)
-  const label = (text: string, lx: number, ly: number, angle = 0) => {
-    ctx.save()
-    ctx.translate(lx, ly)
-    ctx.rotate(angle)
-    const w = ctx.measureText(text).width + 24
-    ctx.fillStyle = '#131614'
-    roundedRect(ctx, -w / 2, -14, w, 28, 6)
-    ctx.fill()
-    ctx.strokeStyle = 'rgba(255,255,255,0.15)'
-    ctx.lineWidth = 1.5
-    ctx.stroke()
-    ctx.fillStyle = C.ink100
-    ctx.fillText(text, 0, 1)
-    ctx.restore()
-  }
-  label(BOARD_AXES.top.toUpperCase(), x + size / 2, y)
-  label(BOARD_AXES.bottom.toUpperCase(), x + size / 2, y + size)
-  label(BOARD_AXES.left.toUpperCase(), x, y + size / 2, -Math.PI / 2)
-  label(BOARD_AXES.right.toUpperCase(), x + size, y + size / 2, Math.PI / 2)
+  ctx.fillText(label, 0, size * 0.05)
   ctx.restore()
 }
 
-/** Each host's die-cut sticker at their grade, like the Falha posts. */
-async function drawAvatars(ctx: Ctx, game: Game, x: number, y: number, size: number) {
-  const base = size * 0.115
+function drawBoard(ctx: Ctx, wordmark: Drawable) {
+  const x = BOARD_X
+  const y = BOARD_Y
+  const cell = BOARD / BOARD_SIZE
+
+  // Grey frame, then the dark grid with a thin light rule inside.
+  ctx.save()
+  ctx.shadowColor = 'rgba(0,0,0,0.7)'
+  ctx.shadowBlur = 60
+  ctx.shadowOffsetY = 30
+  ctx.fillStyle = THEME.frame
+  ctx.fillRect(x - FRAME, y - FRAME, BOARD + FRAME * 2, BOARD + FRAME * 2)
+  ctx.restore()
+  ctx.fillStyle = THEME.board
+  ctx.fillRect(x, y, BOARD, BOARD)
+
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(x, y, BOARD, BOARD)
+  ctx.clip()
+  drawWordmark(ctx, wordmark, x + BOARD / 2, y + BOARD / 2, BOARD * 1.5, 0.08)
+  ctx.restore()
+
+  ctx.fillStyle = 'rgba(255,255,255,0.11)'
+  for (let i = 0; i < BOARD_SIZE; i++) {
+    ctx.fillRect(Math.round(x + cell * i), y, 1, BOARD)
+    ctx.fillRect(x, Math.round(y + cell * i), BOARD, 1)
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)'
+  ctx.lineWidth = 1.5
+  ctx.strokeRect(x + 0.75, y + 0.75, BOARD - 1.5, BOARD - 1.5)
+
+  // Axes
+  ctx.fillStyle = 'rgba(255,255,255,0.9)'
+  ctx.fillRect(x + BOARD / 2 - 1, y, 2, BOARD)
+  ctx.fillRect(x, y + BOARD / 2 - 1, BOARD, 2)
+
+  // Quality: circled letters along the vertical axis. Interest: boxed numbers.
+  const gap = 1.1 * CQ
+  const circle = 2.5 * CQ
+  const box = 2.3 * CQ
+  ctx.strokeStyle = '#fff'
+  ctx.fillStyle = '#fff'
+  ctx.lineWidth = 1.5
+  ctx.font = `500 ${1.5 * CQ}px ${DISPLAY}`
+  setSpacing(ctx, 0)
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  for (let i = 0; i < BOARD_SIZE; i++) {
+    const centre = cell * (i + 0.5)
+    const first = i < BOARD_SIZE / 2
+
+    const cx = first ? x + BOARD / 2 + gap + circle / 2 : x + BOARD / 2 - gap - circle / 2
+    const cy = y + centre
+    ctx.beginPath()
+    ctx.arc(cx, cy, circle / 2 - 0.75, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.fillText(QUALITY_LETTERS[i], cx, cy + 1)
+
+    const label = String(i + 1)
+    const bw = Math.max(box, ctx.measureText(label).width + 0.4 * 1.5 * CQ)
+    const bx = x + centre - bw / 2
+    const by = first ? y + BOARD / 2 - gap - box : y + BOARD / 2 + 1.3 * CQ
+    ctx.strokeRect(bx + 0.75, by + 0.75, bw - 1.5, box - 1.5)
+    ctx.fillText(label, bx + bw / 2, by + box / 2 + 1)
+  }
+  ctx.textBaseline = 'alphabetic'
+
+  drawEdgeTab(ctx, BOARD_AXES.top, 'top')
+  drawEdgeTab(ctx, BOARD_AXES.bottom, 'bottom')
+  drawEdgeTab(ctx, BOARD_AXES.left, 'left')
+  drawEdgeTab(ctx, BOARD_AXES.right, 'right')
+}
+
+/** Each host's die-cut sticker at their grade, same size and spacing as on the site. */
+async function drawStickers(ctx: Ctx, game: Game) {
   for (const placed of layoutStickers(game.ratings)) {
     const member = getMember(placed.member)
     if (!member) continue
-    const side = Math.round(base * placed.scale)
-    const cx = x + placed.display.x * size
-    const cy = y + placed.display.y * size
+    const side = 9.5 * CQ * placed.scale
+    const cx = BOARD_X + placed.display.x * BOARD
+    const cy = BOARD_Y + placed.display.y * BOARD
     try {
       const img = await loadImage(member.sticker)
       ctx.save()
       ctx.shadowColor = 'rgba(0,0,0,0.55)'
-      ctx.shadowBlur = 14
-      ctx.shadowOffsetY = 5
+      ctx.shadowBlur = 6
+      ctx.shadowOffsetY = 4
       ctx.drawImage(img, cx - side / 2, cy - side / 2, side, side)
       ctx.restore()
     } catch {
-      // Missing sticker: a white dot still marks the spot.
-      ctx.fillStyle = C.paper
+      ctx.fillStyle = '#fff'
       ctx.beginPath()
       ctx.arc(cx, cy, 10, 0, Math.PI * 2)
       ctx.fill()
@@ -264,92 +317,85 @@ async function drawAvatars(ctx: Ctx, game: Game, x: number, y: number, size: num
   }
 }
 
-function drawGrade(ctx: Ctx, grade: Grade | null, x: number, baseline: number) {
-  ctx.save()
-  ctx.font = `500 120px ${SERIF}`
-  setSpacing(ctx, -3)
-  if (grade) {
-    ctx.fillStyle = C.paper
-    ctx.fillText(grade.quality, x, baseline)
-    const qw = ctx.measureText(grade.quality).width
-    ctx.fillStyle = C.ink400
-    ctx.fillText(String(grade.interest), x + qw + 4, baseline)
-  } else {
-    ctx.fillStyle = C.ink500
-    ctx.fillText('—', x, baseline)
-  }
-  ctx.restore()
-}
-
-/** Draws the shareable post for a game and returns it as a PNG blob. */
-export async function renderShareImage(game: Game): Promise<Blob> {
-  await Promise.all([
-    document.fonts.load(`500 64px ${SERIF}`),
-    document.fonts.load(`italic 400 36px ${SERIF}`),
-    document.fonts.load(`600 20px ${SANS}`),
-  ]).catch(() => undefined)
-
-  const { width, height } = SHARE_SIZE
-  const canvas = document.createElement('canvas')
-  canvas.width = width
-  canvas.height = height
-  const ctx = canvas.getContext('2d')!
-
-  drawBackground(ctx)
-
-  // Header
-  drawLogo(ctx, M, 112, 60)
-  ctx.fillStyle = C.ink100
-  ctx.font = `600 22px ${SANS}`
-  setSpacing(ctx, 6)
-  ctx.textAlign = 'right'
-  ctx.fillText('NOTA NAVALHA', width - M, 96)
-  ctx.fillStyle = C.ink400
-  ctx.font = `400 18px ${SANS}`
-  ctx.fillText(toRoman(new Date().getFullYear()), width - M, 126)
-  ctx.textAlign = 'left'
-
-  // Board with the hosts' faces
-  const boardSize = 720
-  const boardX = (width - boardSize) / 2
-  const boardY = 196
-  drawBoard(ctx, boardX, boardY, boardSize)
-  await drawAvatars(ctx, game, boardX, boardY, boardSize)
-
-  // Bottom: banner on the left, title and average grade on the right
-  const bottomY = boardY + boardSize + 54
-  const coverW = 440
-  const coverH = Math.round((coverW * 9) / 16)
-  await drawCover(ctx, game, M, bottomY, coverW, coverH)
-
-  const textX = M + coverW + 44
-  const textW = width - M - textX
-  let cursor = bottomY + 44
-  ctx.fillStyle = C.ink100
-  ctx.font = `500 44px ${SERIF}`
-  setSpacing(ctx, -0.5)
-  for (const line of wrapLines(ctx, game.title, textW, 2)) {
-    ctx.fillText(line, textX, cursor)
-    cursor += 48
-  }
-  if (game.comment) {
-    ctx.fillStyle = C.ink300
-    ctx.font = `italic 400 22px ${SERIF}`
-    setSpacing(ctx, 0)
-    for (const line of wrapLines(ctx, `“${game.comment}”`, textW, 2)) {
-      ctx.fillText(line, textX, cursor)
-      cursor += 28
+async function loadBanner(game: Game): Promise<Drawable | null> {
+  const candidates = [game.bannerUrl, game.coverUrl].filter((u): u is string => !!u)
+  for (const url of new Set(candidates)) {
+    try {
+      return await loadRemote(resizeImage(url, 1280)!)
+    } catch {
+      // Try the next picture; the typographic cover is the last resort.
     }
   }
+  return null
+}
 
-  const gradeBaseline = bottomY + coverH + 6
-  drawGrade(ctx, getGrade(game), textX - 4, gradeBaseline)
-  ctx.fillStyle = C.ink400
-  ctx.font = `600 14px ${SANS}`
-  setSpacing(ctx, 4)
-  ctx.textAlign = 'right'
-  ctx.fillText('MÉDIA', width - M, gradeBaseline - 8)
-  ctx.textAlign = 'left'
+/** The game's banner on a dark plate, centred under the board, as in the posts. */
+async function drawBanner(ctx: Ctx, game: Game, wordmark: Drawable) {
+  const innerW = BANNER_W - BANNER_PAD * 2
+  const innerH = Math.round(innerW / BANNER_RATIO)
+  const x = (SHARE_SIZE.width - BANNER_W) / 2
+  const y = BANNER_Y
+  const ix = x + BANNER_PAD
+  const iy = y + BANNER_PAD
+
+  ctx.save()
+  ctx.shadowColor = 'rgba(0,0,0,0.8)'
+  ctx.shadowBlur = 40
+  ctx.shadowOffsetY = 20
+  ctx.fillStyle = PLATE
+  ctx.fillRect(x, y, BANNER_W, innerH + BANNER_PAD * 2)
+  ctx.restore()
+
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(ix, iy, innerW, innerH)
+  ctx.clip()
+  const img = await loadBanner(game)
+  if (img) {
+    const scale = Math.max(innerW / img.width, innerH / img.height)
+    const w = img.width * scale
+    const h = img.height * scale
+    ctx.drawImage(img, ix + (innerW - w) / 2, iy + (innerH - h) / 2, w, h)
+  } else {
+    // Same fallback as the site's <Cover>: forest green, faint FALHA, the title in Bodoni.
+    const g = ctx.createLinearGradient(ix, iy, ix + innerW, iy + innerH)
+    g.addColorStop(0, '#0F3227')
+    g.addColorStop(1, '#06130d')
+    ctx.fillStyle = g
+    ctx.fillRect(ix, iy, innerW, innerH)
+    drawWordmark(ctx, wordmark, ix + innerW / 2, iy + innerH / 2, innerW * 1.4, 0.05)
+    ctx.fillStyle = 'rgba(236,237,234,0.85)'
+    ctx.font = `400 46px ${SERIF}`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(game.title, ix + innerW / 2, iy + innerH / 2, innerW - 60)
+  }
+  ctx.restore()
+
+  // The game's name on a tab over the banner's corner (the "UM JOGO AÍ" tab of the posts).
+  drawPosterTab(ctx, game.title, x + BANNER_W, y - 34, 25, 'right', BANNER_W)
+}
+
+/** Draws the shareable Nota Navalha post for a game and returns it as a PNG blob. */
+export async function renderShareImage(game: Game): Promise<Blob> {
+  const [wordmark, noise] = await Promise.all([
+    loadImage(wordmarkSrc),
+    loadImage(THEME.noise),
+    document.fonts.load(`600 40px ${DISPLAY}`),
+    document.fonts.load(`500 14px ${DISPLAY}`),
+    document.fonts.load(`400 40px ${SERIF}`),
+  ])
+
+  const canvas = document.createElement('canvas')
+  canvas.width = SHARE_SIZE.width
+  canvas.height = SHARE_SIZE.height
+  const ctx = canvas.getContext('2d')!
+
+  drawConcrete(ctx, noise, wordmark)
+  drawBoard(ctx, wordmark)
+  drawPosterTab(ctx, 'Nota Navalha', 44, 28, 46)
+  await drawStickers(ctx, game)
+  await drawBanner(ctx, game, wordmark)
 
   return new Promise((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Falha ao gerar a imagem.'))), 'image/png'),
