@@ -119,5 +119,10 @@ Deno.serve(async (req) => {
     return json({ error: 'telegram_failed', description: out.description ?? null }, 502)
   }
 
+  // Guarda a imagem enviada (maior tamanho) para o bot reaproveitar nos comandos.
+  const sizes = out.result?.photo as { file_id: string }[] | undefined
+  const fileId = sizes?.[sizes.length - 1]?.file_id
+  if (fileId) await rpc('save_telegram_photo', { ...args, p_file_id: fileId })
+
   return json({ ok: true, message_id: out.result?.message_id })
 })

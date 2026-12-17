@@ -2,3 +2,7 @@
 # por conta própria (e a chave publishable não é um JWT), então não exige JWT.
 [functions.telegram-notify]
 verify_jwt = false
+
+# O Telegram chama o webhook sem JWT; a função confere o segredo do webhook.
+[functions.telegram-bot]
+verify_jwt = false
