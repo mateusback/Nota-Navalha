@@ -84,6 +84,8 @@ export interface GameJournal {
   comment?: string
   /** Long-form markdown review. */
   review?: string
+  /** Host who wrote the review. */
+  reviewBy?: MemberId
   tags: string[]
   promise: PromiseInfo | null
 }

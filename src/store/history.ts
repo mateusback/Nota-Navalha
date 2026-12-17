@@ -55,7 +55,7 @@ export function describePatch(game: Game, patch: GamePatch): HistoryEntry[] {
     out.push(entry(game, 'promise', patch.promise ? `Promessa de ${patch.promise.year}` : 'Promessa removida'))
   }
   const others = (Object.keys(patch) as (keyof GamePatch)[]).filter(
-    (k) => !['status', 'review', 'favorite', 'lists', 'promise', 'ratings', 'updatedAt'].includes(k) && changed(k),
+    (k) => !['status', 'review', 'reviewBy', 'favorite', 'lists', 'promise', 'ratings', 'updatedAt'].includes(k) && changed(k),
   )
   if (others.length) out.push(entry(game, 'edited', 'Informações editadas'))
   return out

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countWords, prefixLines, wrapSelection } from './markdown'
+import { countWords, plainParagraphs, prefixLines, wrapSelection } from './markdown'
 
 describe('markdown helpers', () => {
   it('wraps the selection', () => {
@@ -19,5 +19,10 @@ describe('markdown helpers', () => {
 
   it('counts words', () => {
     expect(countWords('  uma review   curta ')).toBe(3)
+  })
+
+  it('turns markdown into plain paragraphs', () => {
+    const md = '## Título\n\nUm **jogo** _bem-feito_, com [link](https://x.y).\n\n- item um\n- item dois\n\n![capa](a.png)'
+    expect(plainParagraphs(md)).toEqual(['Título', 'Um jogo bem-feito, com link.', 'item um item dois'])
   })
 })

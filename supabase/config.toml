@@ -1,0 +1,4 @@
+# Só o que difere do padrão. A telegram-notify confere a senha de edição
+# por conta própria (e a chave publishable não é um JWT), então não exige JWT.
+[functions.telegram-notify]
+verify_jwt = false

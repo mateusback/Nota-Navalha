@@ -1,3 +1,4 @@
+import { MEMBERS, type MemberId } from '@/data/members'
 import { STATUS_BY_ID } from '@/data/statuses'
 import type { Game, GameDraft, GameStatus } from '@/types'
 import { createId } from './id'
@@ -56,6 +57,7 @@ export function normalizeGame(raw: Record<string, unknown> | GameDraft): Game {
     completedAt: asString(r.completedAt),
     comment: asString(r.comment),
     review: asString(r.review),
+    reviewBy: MEMBERS.some((m) => m.id === r.reviewBy) ? (r.reviewBy as MemberId) : undefined,
     tags: asStrings(r.tags),
     promise:
       promise && typeof promise.year === 'number'

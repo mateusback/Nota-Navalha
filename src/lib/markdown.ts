@@ -34,3 +34,22 @@ export function prefixLines(edit: TextEdit, prefix: string): TextEdit {
 export function countWords(text: string): number {
   return text.trim() ? text.trim().split(/\s+/).length : 0
 }
+
+/**
+ * Markdown as plain paragraphs, for places that cannot render it (the review
+ * image). Drops images, keeps link text, strips list/heading/quote markers.
+ */
+export function plainParagraphs(markdown: string): string[] {
+  return markdown
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .split(/\n\s*\n/)
+    .map((block) =>
+      block
+        .replace(/^\s*(?:#{1,6}|>+|[-*+]|\d+\.)\s+/gm, '')
+        .replace(/(\*\*|__|\*|_|~~|`)(.+?)\1/g, '$2')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    )
+    .filter(Boolean)
+}

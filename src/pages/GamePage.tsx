@@ -14,8 +14,9 @@ import { HistoryList } from '@/components/history/HistoryList'
 import { MarkdownEditor } from '@/components/review/MarkdownEditor'
 // The markdown renderer is ~180 KB: only fetched when there is a review to show.
 const MarkdownView = lazy(() => import('@/components/review/MarkdownView').then((m) => ({ default: m.MarkdownView })))
-import { Button, Cover, EmptyState, Modal, StatusBadge } from '@/components/ui'
-import { getMember } from '@/data/members'
+import { Button, Cover, EmptyState, Modal, Segmented, StatusBadge } from '@/components/ui'
+import { getMember, MEMBERS, type MemberId } from '@/data/members'
+import { storage, STORAGE_KEYS } from '@/services/storage'
 import { useGame } from '@/hooks/useGames'
 import { getYear } from '@/lib/format'
 import { getGrade } from '@/lib/stats'
@@ -51,10 +52,19 @@ function Description({ text }: { text: string }) {
   )
 }
 
+/** Last host picked as a review's author on this device. */
+function lastReviewer(): MemberId | undefined {
+  const saved = storage.getItem(STORAGE_KEYS.reviewer)
+  return typeof saved === 'string' && MEMBERS.some((m) => m.id === saved) ? (saved as MemberId) : undefined
+}
+
 function ReviewBlock({ game }: { game: Game }) {
   const updateGame = useJournalStore((s) => s.updateGame)
+  const toast = useUiStore((s) => s.toast)
   const canEdit = useCanEdit()
   const [editing, setEditing] = useState(false)
+  const [author, setAuthor] = useState<MemberId | undefined>(() => game.reviewBy ?? lastReviewer())
+  const writer = getMember(game.reviewBy)
 
   return (
     <Block
@@ -62,18 +72,43 @@ function ReviewBlock({ game }: { game: Game }) {
       action={canEdit && !editing && game.review && <Button size="sm" variant="ghost" icon={<Pencil />} onClick={() => setEditing(true)}>Editar</Button>}
     >
       {editing ? (
-        <MarkdownEditor
-          initialValue={game.review ?? ''}
-          onCancel={() => setEditing(false)}
-          onSave={(review) => {
-            updateGame(game.id, { review: review.trim() || undefined })
-            setEditing(false)
-          }}
-        />
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-[13px] text-ink-400">Quem escreveu?</span>
+            <Segmented
+              label="Quem escreveu a review"
+              value={author ?? ('' as MemberId)}
+              onChange={setAuthor}
+              options={MEMBERS.map((m) => ({ value: m.id, label: m.name }))}
+            />
+          </div>
+          <MarkdownEditor
+            initialValue={game.review ?? ''}
+            onCancel={() => setEditing(false)}
+            onSave={(review) => {
+              const text = review.trim()
+              if (text && !author) {
+                toast('Escolha quem escreveu a review.', { tone: 'error' })
+                return
+              }
+              if (author) void storage.setItem(STORAGE_KEYS.reviewer, author)
+              updateGame(game.id, { review: text || undefined, reviewBy: text ? author : undefined })
+              setEditing(false)
+            }}
+          />
+        </div>
       ) : game.review ? (
-        <Suspense fallback={<div className="h-24 animate-pulse rounded-lg bg-white/[0.03]" />}>
-          <MarkdownView source={game.review} />
-        </Suspense>
+        <>
+          {writer && (
+            <div className="mb-5 flex items-center gap-2.5 text-[13px] text-ink-400">
+              <img src={writer.avatar} alt="" className="size-7 rounded-full object-cover" />
+              <span>por <span className="text-ink-100">{writer.name}</span></span>
+            </div>
+          )}
+          <Suspense fallback={<div className="h-24 animate-pulse rounded-lg bg-white/[0.03]" />}>
+            <MarkdownView source={game.review} />
+          </Suspense>
+        </>
       ) : !canEdit ? (
         <p className="text-sm text-ink-500">Ainda sem review.</p>
       ) : (

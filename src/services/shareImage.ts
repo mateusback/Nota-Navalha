@@ -2,8 +2,9 @@ import wordmarkSrc from '@/assets/brand/falha-wordmark.webp'
 import concreteSrc from '@/assets/textures/concrete-noise.webp'
 import forestSrc from '@/assets/textures/forest-noise.webp'
 import { BOARD_AXES, BOARD_SIZE } from '@/data/board'
-import { getMember } from '@/data/members'
-import { formatGrade } from '@/lib/grade'
+import { getMember, type MemberId } from '@/data/members'
+import { formatGrade, positionToGrade } from '@/lib/grade'
+import { plainParagraphs } from '@/lib/markdown'
 import { resizeImage } from '@/lib/image'
 import { layoutStickers } from '@/lib/stickers'
 import { getGrade } from '@/lib/stats'
@@ -376,8 +377,7 @@ async function drawBanner(ctx: Ctx, game: Game, wordmark: Drawable) {
   drawPosterTab(ctx, game.title, x + BANNER_W, y - 34, 25, 'right', BANNER_W)
 }
 
-/** Draws the shareable Nota Navalha post for a game and returns it as a PNG blob. */
-export async function renderShareImage(game: Game): Promise<Blob> {
+async function loadBase() {
   const [wordmark, noise] = await Promise.all([
     loadImage(wordmarkSrc),
     loadImage(THEME.noise),
@@ -385,11 +385,26 @@ export async function renderShareImage(game: Game): Promise<Blob> {
     document.fonts.load(`500 14px ${DISPLAY}`),
     document.fonts.load(`400 40px ${SERIF}`),
   ])
+  return { wordmark, noise }
+}
 
+function newCanvas(width: number = SHARE_SIZE.width, height: number = SHARE_SIZE.height) {
   const canvas = document.createElement('canvas')
-  canvas.width = SHARE_SIZE.width
-  canvas.height = SHARE_SIZE.height
-  const ctx = canvas.getContext('2d')!
+  canvas.width = width
+  canvas.height = height
+  return { canvas, ctx: canvas.getContext('2d')! }
+}
+
+function toPng(canvas: HTMLCanvasElement): Promise<Blob> {
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Falha ao gerar a imagem.'))), 'image/png'),
+  )
+}
+
+/** Draws the shareable Nota Navalha post for a game and returns it as a PNG blob. */
+export async function renderShareImage(game: Game): Promise<Blob> {
+  const { wordmark, noise } = await loadBase()
+  const { canvas, ctx } = newCanvas()
 
   drawConcrete(ctx, noise, wordmark)
   drawBoard(ctx, wordmark)
@@ -397,9 +412,229 @@ export async function renderShareImage(game: Game): Promise<Blob> {
   await drawStickers(ctx, game)
   await drawBanner(ctx, game, wordmark)
 
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Falha ao gerar a imagem.'))), 'image/png'),
-  )
+  return toPng(canvas)
+}
+
+// ---------------------------------------------------------------------
+// Review post: the author's face, what they wrote, the game's banner.
+// ---------------------------------------------------------------------
+
+const REVIEW = {
+  margin: 96,
+  avatar: 150,
+  headerY: 124,
+  panelY: 318,
+  panelBottom: 986,
+  padX: 72,
+  padTop: 96,
+  padBottom: 84,
+} as const
+
+/** Breaks paragraphs into lines that fit `width` with the current font. */
+function wrapLines(ctx: Ctx, paragraphs: string[], width: number): (string | null)[] {
+  const lines: (string | null)[] = []
+  paragraphs.forEach((paragraph, i) => {
+    if (i > 0) lines.push(null) // paragraph gap
+    let line = ''
+    for (const word of paragraph.split(' ')) {
+      const next = line ? `${line} ${word}` : word
+      if (ctx.measureText(next).width <= width) {
+        line = next
+        continue
+      }
+      if (line) lines.push(line)
+      // A single word wider than the line is cut by characters.
+      let rest = word
+      while (ctx.measureText(rest).width > width && rest.length > 1) {
+        let cut = rest.length - 1
+        while (cut > 1 && ctx.measureText(rest.slice(0, cut)).width > width) cut--
+        lines.push(rest.slice(0, cut))
+        rest = rest.slice(cut)
+      }
+      line = rest
+    }
+    if (line) lines.push(line)
+  })
+  return lines
+}
+
+/** Biggest serif size whose wrapped text fits the box; at the smallest size, cuts with "…". */
+function fitReview(ctx: Ctx, paragraphs: string[], width: number, height: number) {
+  for (let size = 48; size >= 30; size -= 2) {
+    ctx.font = `400 ${size}px ${SERIF}`
+    setSpacing(ctx, 0)
+    const lineHeight = Math.round(size * 1.42)
+    const gap = Math.round(lineHeight * 0.5)
+    const lines = wrapLines(ctx, paragraphs, width)
+    const total = lines.reduce((sum, l) => sum + (l === null ? gap : lineHeight), 0)
+    if (total <= height || size === 30) {
+      let used = 0
+      const fitted: (string | null)[] = []
+      let cut = false
+      for (const l of lines) {
+        const h = l === null ? gap : lineHeight
+        if (used + h > height) {
+          cut = true
+          break
+        }
+        fitted.push(l)
+        used += h
+      }
+      while (fitted.length && fitted[fitted.length - 1] === null) fitted.pop()
+      if (cut && fitted.length) {
+        let last = fitted[fitted.length - 1] as string
+        while (last && ctx.measureText(`${last}…`).width > width) last = last.slice(0, -1)
+        fitted[fitted.length - 1] = `${last.replace(/[\s,.;:!?-]+$/, '')}…`
+      }
+      return { size, lineHeight, gap, lines: fitted, cut }
+    }
+  }
+  throw new Error('unreachable')
+}
+
+/** Round photo with a light ring and a soft shadow. */
+async function drawAvatar(ctx: Ctx, src: string | undefined, label: string, cx: number, cy: number, d: number) {
+  ctx.save()
+  ctx.shadowColor = 'rgba(0,0,0,0.6)'
+  ctx.shadowBlur = 30
+  ctx.shadowOffsetY = 12
+  ctx.fillStyle = '#ecede9'
+  ctx.beginPath()
+  ctx.arc(cx, cy, d / 2 + 7, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.restore()
+
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(cx, cy, d / 2, 0, Math.PI * 2)
+  ctx.clip()
+  ctx.fillStyle = PLATE
+  ctx.fillRect(cx - d / 2, cy - d / 2, d, d)
+  try {
+    if (!src) throw new Error('no avatar')
+    const img = await loadImage(src)
+    const scale = Math.max(d / img.width, d / img.height)
+    ctx.drawImage(img, cx - (img.width * scale) / 2, cy - (img.height * scale) / 2, img.width * scale, img.height * scale)
+  } catch {
+    ctx.fillStyle = '#fff'
+    ctx.font = `600 ${d * 0.42}px ${DISPLAY}`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(label.slice(0, 1).toUpperCase(), cx, cy)
+    ctx.textBaseline = 'alphabetic'
+  }
+  ctx.restore()
+}
+
+/** Draws the review post: who wrote it, the text (fitted), the game's banner. */
+export async function renderReviewImage(game: Game, author: MemberId | undefined): Promise<Blob> {
+  const { wordmark, noise } = await loadBase()
+  const { canvas, ctx } = newCanvas()
+  const { width: W } = SHARE_SIZE
+  const member = getMember(author)
+  const name = member?.name ?? 'Falha'
+
+  drawConcrete(ctx, noise, wordmark)
+  drawPosterTab(ctx, 'Review', 44, 28, 46)
+
+  // Header: photo, name, and that person's Nota Navalha for the game when there is one.
+  const m = REVIEW.margin
+  const d = REVIEW.avatar
+  const cy = REVIEW.headerY + d / 2
+  await drawAvatar(ctx, member?.avatar, name, m + d / 2, cy, d)
+
+  const tx = m + d + 44
+  ctx.fillStyle = '#fff'
+  ctx.textAlign = 'left'
+  ctx.font = `600 84px ${DISPLAY}`
+  setSpacing(ctx, 2)
+  ctx.fillText(name.toUpperCase(), tx, cy + 14)
+  ctx.font = `500 26px ${DISPLAY}`
+  setSpacing(ctx, 5)
+  ctx.fillStyle = 'rgba(255,255,255,0.62)'
+  ctx.fillText('ESCREVEU UMA REVIEW', tx + 3, cy + 58)
+
+  const position = author ? game.ratings[author] : undefined
+  if (position) {
+    const grade = formatGrade(positionToGrade(position))
+    const bw = 168
+    const bh = 132
+    const bx = W - m - bw
+    const by = cy - bh / 2
+    ctx.save()
+    ctx.shadowColor = 'rgba(0,0,0,0.6)'
+    ctx.shadowBlur = 30
+    ctx.shadowOffsetY = 12
+    ctx.fillStyle = PLATE
+    ctx.fillRect(bx, by, bw, bh)
+    ctx.restore()
+    ctx.textAlign = 'center'
+    ctx.fillStyle = 'rgba(255,255,255,0.6)'
+    ctx.font = `500 20px ${DISPLAY}`
+    setSpacing(ctx, 4)
+    ctx.fillText('NOTA NAVALHA', bx + bw / 2, by + 36)
+    ctx.fillStyle = '#fff'
+    ctx.font = `600 66px ${DISPLAY}`
+    setSpacing(ctx, 1)
+    ctx.fillText(grade, bx + bw / 2, by + 106)
+  }
+
+  // The text on a dark plate, with a huge faded opening quote.
+  const px = m
+  const pw = W - m * 2
+  const py = REVIEW.panelY
+  const ph = REVIEW.panelBottom - py
+  ctx.save()
+  ctx.shadowColor = 'rgba(0,0,0,0.7)'
+  ctx.shadowBlur = 60
+  ctx.shadowOffsetY = 30
+  ctx.fillStyle = THEME.board
+  ctx.fillRect(px, py, pw, ph)
+  ctx.restore()
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(px, py, pw, ph)
+  ctx.clip()
+  drawWordmark(ctx, wordmark, px + pw / 2, py + ph / 2, pw * 1.5, 0.06)
+  ctx.restore()
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)'
+  ctx.lineWidth = 1.5
+  ctx.strokeRect(px + 0.75, py + 0.75, pw - 1.5, ph - 1.5)
+
+  ctx.fillStyle = 'rgba(255,255,255,0.14)'
+  ctx.font = `400 260px ${SERIF}`
+  setSpacing(ctx, 0)
+  ctx.textAlign = 'left'
+  ctx.fillText('\u201C', px + 34, py + 200)
+
+  const textX = px + REVIEW.padX
+  const textW = pw - REVIEW.padX * 2
+  const textTop = py + REVIEW.padTop
+  const textH = ph - REVIEW.padTop - REVIEW.padBottom
+  const fit = fitReview(ctx, plainParagraphs(game.review ?? ''), textW, textH)
+  ctx.font = `400 ${fit.size}px ${SERIF}`
+  setSpacing(ctx, 0)
+  ctx.fillStyle = '#ecede9'
+  ctx.textBaseline = 'top'
+  let y = textTop
+  for (const line of fit.lines) {
+    if (line === null) {
+      y += fit.gap
+      continue
+    }
+    ctx.fillText(line, textX, y)
+    y += fit.lineHeight
+  }
+  ctx.textBaseline = 'alphabetic'
+
+  ctx.textAlign = 'right'
+  ctx.font = `500 22px ${DISPLAY}`
+  setSpacing(ctx, 4)
+  ctx.fillStyle = 'rgba(255,255,255,0.55)'
+  ctx.fillText(fit.cut ? 'CONTINUA NO SITE  →' : `— ${name.toUpperCase()}`, px + pw - 40, py + ph - 34)
+
+  await drawBanner(ctx, game, wordmark)
+  return toPng(canvas)
 }
 
 export function shareFileName(game: Game): string {

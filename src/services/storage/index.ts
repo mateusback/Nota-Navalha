@@ -15,4 +15,6 @@ export const STORAGE_KEYS = {
   settings: 'settings',
   editor: 'editor',
   voter: 'voter',
+  /** Last host picked as a review's author on this device. */
+  reviewer: 'reviewer',
 } as const

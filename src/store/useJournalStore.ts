@@ -4,6 +4,7 @@ import { getMember, type MemberId } from '@/data/members'
 import { createGame, isSameGame } from '@/lib/game'
 import { clampPosition, formatGrade, positionToGrade } from '@/lib/grade'
 import { repository, RepositoryError } from '@/services/repository'
+import { cancelNotaNotice, notifyReview, scheduleNotaNotice } from '@/services/telegram'
 import type { BoardPosition, Game, GameDraft, GamePatch, HistoryEntry, JournalSnapshot } from '@/types'
 import { getEditPassword, useEditorStore } from './useEditorStore'
 import { appendHistory, describePatch, entry, mergeHistoryEntry } from './history'
@@ -105,9 +106,14 @@ export const useJournalStore = create<JournalStore>()((set, get) => {
         if (lists) safePatch.lists = lists
       }
       const updatedAt = new Date().toISOString()
-      set((s) => ({ games: { ...s.games, [id]: { ...current, ...safePatch, id, updatedAt } } }))
+      const updated = { ...current, ...safePatch, id, updatedAt }
+      set((s) => ({ games: { ...s.games, [id]: updated } }))
       write((password) => repository.patchGame(id, { ...safePatch, updatedAt }, password))
       log(describePatch(current, safePatch))
+      // Primeira review do jogo: avisa o grupo.
+      if ('review' in safePatch && !current.review?.trim() && updated.review?.trim()) {
+        notifyReview(updated, getEditPassword())
+      }
     },
 
     setRating(id, member, position) {
@@ -127,6 +133,8 @@ export const useJournalStore = create<JournalStore>()((set, get) => {
           member,
         ),
       ])
+      if (position) scheduleNotaNotice(id, member, !current.ratings[member], getEditPassword(), () => get().games[id])
+      else cancelNotaNotice(id, member)
       // Grading means having played it: onto this host's "Zerados".
       if (position) {
         const lists = listsAfterRating(current, member)

@@ -473,6 +473,50 @@ begin
 end;
 $$;
 
+-- Avisos no Telegram (igual a supabase/telegram.sql).
+
+create table if not exists private.telegram_sent (
+  game_id uuid not null,
+  kind text not null check (kind in ('review', 'nota')),
+  member text not null default '',
+  sent_at timestamptz not null default now(),
+  primary key (game_id, kind, member)
+);
+
+create or replace function public.claim_telegram(p_password text, p_game uuid, p_kind text, p_member text)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform private.assert_editor(p_password);
+  insert into private.telegram_sent (game_id, kind, member)
+  values (p_game, p_kind, coalesce(p_member, ''))
+  on conflict do nothing;
+  return found;
+end;
+$$;
+
+create or replace function public.release_telegram(p_password text, p_game uuid, p_kind text, p_member text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform private.assert_editor(p_password);
+  delete from private.telegram_sent
+  where game_id = p_game and kind = p_kind and member = coalesce(p_member, '');
+end;
+$$;
+
+revoke execute on all functions in schema private from public, anon, authenticated;
+grant execute on function
+  public.claim_telegram(text, uuid, text, text),
+  public.release_telegram(text, uuid, text, text)
+to anon, authenticated;
+
 -- =====================================================================
 -- DEFINA A SENHA DE EDIÇÃO (rode separadamente, trocando a senha):
 --
