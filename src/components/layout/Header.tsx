@@ -15,7 +15,7 @@ export function Header() {
   const setCommandOpen = useUiStore((s) => s.setCommandOpen)
   const setEditModeOpen = useUiStore((s) => s.setEditModeOpen)
   const canEdit = useCanEdit()
-  const unlocked = useEditorStore((s) => s.password !== '')
+  const unlocked = useEditorStore((s) => s.token !== '')
   const [menuOpen, setMenuOpen] = useState(false)
   const location = useLocation()
 

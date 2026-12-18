@@ -132,7 +132,7 @@ function Bolao({ awards }: { awards: AwardsYear }) {
       <EmptyState
         className="mt-16"
         title="Não deu para carregar o bolão"
-        description="Se o site acabou de ganhar o bolão, falta rodar o arquivo supabase/bolao.sql no Supabase (SQL Editor → Run)."
+        description="Se o site acabou de ganhar o bolão, faltam as migrations de supabase/migrations no Supabase (supabase db push)."
       />
     )
   }

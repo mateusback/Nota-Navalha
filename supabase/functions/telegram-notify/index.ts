@@ -4,9 +4,9 @@
 // O site manda a imagem de compartilhar (gerada no navegador) e esta
 // função posta no grupo do Telegram com uma legenda.
 //
-// Quem pode: só quem tem a senha de edição (os apresentadores). A senha
-// e a repetição são conferidas no banco por claim_telegram
-// (supabase/telegram.sql): uma review por jogo e uma Nota Navalha por
+// Quem pode: só quem está no modo edição (os apresentadores). O token da
+// sessão de edição e a repetição são conferidos no banco por
+// claim_telegram: uma review por jogo e uma Nota Navalha por
 // apresentador por jogo. O token do bot fica só aqui.
 //
 // Segredos (supabase secrets set ...):
@@ -15,7 +15,7 @@
 //   SITE_URL             opcional, endereço do site (ex.: https://user.github.io/repo)
 //
 // Pedido (multipart/form-data):
-//   password   senha de edição
+//   token      token da sessão de edição (o site recebe no login)
 //   kind       "review" | "nota"
 //   gameId     id do jogo
 //   member     apresentador (só para "nota")
@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
     return json({ error: 'invalid_form' }, 400)
   }
 
-  const password = String(form.get('password') ?? '')
+  const editToken = String(form.get('token') ?? '')
   const kind = String(form.get('kind') ?? '')
   const gameId = String(form.get('gameId') ?? '')
   const member = kind === 'nota' ? String(form.get('member') ?? '') : ''
@@ -88,12 +88,12 @@ Deno.serve(async (req) => {
   if (!(photo instanceof File) || photo.size === 0) return json({ error: 'missing_photo' }, 400)
   if (photo.size > MAX_PHOTO_BYTES) return json({ error: 'photo_too_large' }, 413)
 
-  // Senha + "já mandei este?" numa ida só ao banco.
-  const args = { p_password: password, p_game: gameId, p_kind: kind, p_member: member }
+  // Sessão + "já mandei este?" numa ida só ao banco.
+  const args = { p_token: editToken, p_game: gameId, p_kind: kind, p_member: member }
   const claim = await rpc('claim_telegram', args)
   if (!claim.ok) {
     const invalid = claim.body?.code === '28P01'
-    return json({ error: invalid ? 'invalid_password' : 'claim_failed' }, invalid ? 401 : 500)
+    return json({ error: invalid ? 'invalid_session' : 'claim_failed' }, invalid ? 401 : 500)
   }
   if (claim.body !== true) return json({ ok: true, skipped: 'already_sent' })
 

@@ -1,6 +1,7 @@
 import { LockKeyhole, LockKeyholeOpen } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Button, Field, Input, Modal } from '@/components/ui'
+import { RepositoryError } from '@/services/repository'
 import { useEditorStore } from '@/store/useEditorStore'
 import { useUiStore } from '@/store/useUiStore'
 
@@ -8,7 +9,7 @@ import { useUiStore } from '@/store/useUiStore'
 export function EditModeDialog() {
   const open = useUiStore((s) => s.editModeOpen)
   const setOpen = useUiStore((s) => s.setEditModeOpen)
-  const unlocked = useEditorStore((s) => s.password !== '')
+  const unlocked = useEditorStore((s) => s.token !== '')
   return (
     <Modal open={open} onClose={() => setOpen(false)} title={unlocked ? 'Modo edição ativo' : 'Modo edição'} size="sm">
       {unlocked ? <LockForm onDone={() => setOpen(false)} /> : <UnlockForm onDone={() => setOpen(false)} />}
@@ -20,7 +21,7 @@ function UnlockForm({ onDone }: { onDone: () => void }) {
   const unlock = useEditorStore((s) => s.unlock)
   const toast = useUiStore((s) => s.toast)
   const [password, setPassword] = useState('')
-  const [state, setState] = useState<'idle' | 'checking' | 'wrong' | 'error'>('idle')
+  const [state, setState] = useState<'idle' | 'checking' | 'wrong' | 'locked' | 'error'>('idle')
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault()
@@ -30,8 +31,8 @@ function UnlockForm({ onDone }: { onDone: () => void }) {
         toast('Modo edição ativado', { tone: 'success' })
         onDone()
       } else setState('wrong')
-    } catch {
-      setState('error')
+    } catch (error) {
+      setState(error instanceof RepositoryError && error.code === 'too-many-attempts' ? 'locked' : 'error')
     }
   }
 
@@ -42,7 +43,7 @@ function UnlockForm({ onDone }: { onDone: () => void }) {
       </p>
       <Field
         label="Senha de edição"
-        hint={state === 'wrong' ? 'Senha incorreta.' : state === 'error' ? 'Sem conexão. Tente de novo.' : 'Fica salva neste navegador até você sair.'}
+        hint={state === 'wrong' ? 'Senha incorreta.' : state === 'locked' ? 'Muitas tentativas. Espere alguns minutos.' : state === 'error' ? 'Sem conexão. Tente de novo.' : 'Fica salva neste navegador até você sair.'}
       >
         {(id) => (
           <Input

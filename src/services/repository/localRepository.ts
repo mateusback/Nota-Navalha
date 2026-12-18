@@ -2,6 +2,7 @@ import { BOARD_SIZE } from '@/data/board'
 import { normalizeGame } from '@/lib/game'
 import { clampPosition } from '@/lib/grade'
 import { storage } from '@/services/storage'
+import { getVoterId } from '@/services/voter'
 import { normalizeAwards, withChoice } from '@/lib/awards'
 import type { AwardsState, AwardVotes, BoardPosition, Game, HistoryEntry, VoteSummary } from '@/types'
 import type { JournalData, JournalRepository } from './types'
@@ -66,7 +67,8 @@ export function createLocalRepository(): JournalRepository {
       }
     },
     subscribe: () => () => undefined,
-    verifyPassword: async () => true,
+    login: async () => 'local',
+    logout: async () => undefined,
 
     upsertGame: (game) => update((d) => void (d.games[game.id] = game)),
     patchGame: (id, patch) =>
@@ -94,7 +96,8 @@ export function createLocalRepository(): JournalRepository {
     replaceAll: async (snapshot) =>
       save({ games: Object.fromEntries(snapshot.games.map((g) => [g.id, g])), history: snapshot.history }),
 
-    async castVote(gameId, voterId, position) {
+    async castVote(gameId, position) {
+      const voterId = await getVoterId()
       const votes = await read<StoredVotes>(VOTES_KEY, {})
       const forGame = { ...votes[gameId] }
       if (position) forGame[voterId] = clampPosition(position)
@@ -102,7 +105,8 @@ export function createLocalRepository(): JournalRepository {
       votes[gameId] = forGame
       await storage.setItem(VOTES_KEY, JSON.stringify(votes))
     },
-    async voteSummary(gameId, voterId): Promise<VoteSummary> {
+    async voteSummary(gameId): Promise<VoteSummary> {
+      const voterId = await getVoterId()
       const forGame = (await read<StoredVotes>(VOTES_KEY, {}))[gameId] ?? {}
       const counts = new Map<string, number>()
       for (const p of Object.values(forGame)) {
@@ -126,7 +130,8 @@ export function createLocalRepository(): JournalRepository {
       updateAwards(year, (s) => ({ ...s, picks: { ...s.picks, [member]: withChoice(s.picks[member], category, nominee) } })),
     setAwardWinner: (year, category, nominee) => updateAwards(year, (s) => ({ ...s, winners: withChoice(s.winners, category, nominee) })),
     setAwardCovers: (year, covers) => updateAwards(year, (s) => ({ ...s, covers: { ...s.covers, ...covers } })),
-    async castAwardVote(year, voterId, category, nominee) {
+    async castAwardVote(year, category, nominee) {
+      const voterId = await getVoterId()
       const all = await read<StoredAwardVotes>(AWARD_VOTES_KEY, {})
       const forCat = { ...all[year]?.[category] }
       if (nominee) forCat[voterId] = nominee
@@ -134,7 +139,8 @@ export function createLocalRepository(): JournalRepository {
       all[year] = { ...all[year], [category]: forCat }
       await storage.setItem(AWARD_VOTES_KEY, JSON.stringify(all))
     },
-    async awardVotes(year, voterId): Promise<AwardVotes> {
+    async awardVotes(year): Promise<AwardVotes> {
+      const voterId = await getVoterId()
       const forYear = (await read<StoredAwardVotes>(AWARD_VOTES_KEY, {}))[year] ?? {}
       const out: AwardVotes = { counts: {}, mine: {} }
       for (const [category, byVoter] of Object.entries(forYear)) {

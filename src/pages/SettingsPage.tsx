@@ -9,7 +9,7 @@ import { useGames } from '@/hooks/useGames'
 import { repository } from '@/services/repository'
 import { createSnapshot } from '@/services/backup'
 import { AWARD_YEARS } from '@/data/awards'
-import { getEditPassword, useCanEdit } from '@/store/useEditorStore'
+import { getEditToken, useCanEdit } from '@/store/useEditorStore'
 import { useJournalStore } from '@/store/useJournalStore'
 import { useUiStore } from '@/store/useUiStore'
 
@@ -36,7 +36,7 @@ function PublicVotesPanel() {
     if (!window.confirm(`Apagar ${what}? Os palpites de vocês não mudam. Não dá para desfazer.`)) return
     setBusy(scope)
     try {
-      const n = await repository.clearPublicVotes(scope, scope === 'bolao' ? year : null, getEditPassword())
+      const n = await repository.clearPublicVotes(scope, scope === 'bolao' ? year : null, getEditToken())
       toast(n ? `${n} ${n === 1 ? 'voto apagado' : 'votos apagados'}` : 'Não havia votos para apagar', { tone: 'success' })
     } catch (error) {
       toast(`Não foi possível limpar (${(error as Error).message}).`, { tone: 'error' })

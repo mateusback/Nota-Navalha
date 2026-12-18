@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { MemberId } from '@/data/members'
 import { EMPTY_AWARD_VOTES, EMPTY_AWARDS, withChoice } from '@/lib/awards'
 import { repository } from '@/services/repository'
-import { getEditPassword } from '@/store/useEditorStore'
+import { getEditToken } from '@/store/useEditorStore'
 import { useUiStore } from '@/store/useUiStore'
 import type { AwardsState, AwardVotes } from '@/types'
-import { getVoterId } from './useVotes'
 
 /**
  * One year of the bolão: the hosts' picks and winners (editors), the public's
@@ -15,13 +14,11 @@ export function useAwards(year: number) {
   const [state, setState] = useState<AwardsState>(EMPTY_AWARDS)
   const [votes, setVotes] = useState<AwardVotes>(EMPTY_AWARD_VOTES)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
-  const voter = useRef<string | null>(null)
   const toast = useUiStore((s) => s.toast)
 
   const refresh = useCallback(async () => {
     try {
-      voter.current ??= await getVoterId()
-      const [s, v] = await Promise.all([repository.loadAwards(year), repository.awardVotes(year, voter.current)])
+      const [s, v] = await Promise.all([repository.loadAwards(year), repository.awardVotes(year)])
       setState(s)
       setVotes(v)
       setStatus('ready')
@@ -58,7 +55,7 @@ export function useAwards(year: number) {
     (member: MemberId, category: string, nominee: string | null) =>
       optimistic(
         (s) => ({ ...s, picks: { ...s.picks, [member]: withChoice(s.picks[member], category, nominee) } }),
-        () => repository.setAwardPick(year, member, category, nominee, getEditPassword()),
+        () => repository.setAwardPick(year, member, category, nominee, getEditToken()),
       ),
     [optimistic, year],
   )
@@ -67,14 +64,14 @@ export function useAwards(year: number) {
     (category: string, nominee: string | null) =>
       optimistic(
         (s) => ({ ...s, winners: withChoice(s.winners, category, nominee) }),
-        () => repository.setAwardWinner(year, category, nominee, getEditPassword()),
+        () => repository.setAwardWinner(year, category, nominee, getEditToken()),
       ),
     [optimistic, year],
   )
 
   const saveCovers = useCallback(
     (covers: Record<string, string>) =>
-      optimistic((s) => ({ ...s, covers: { ...s.covers, ...covers } }), () => repository.setAwardCovers(year, covers, getEditPassword())),
+      optimistic((s) => ({ ...s, covers: { ...s.covers, ...covers } }), () => repository.setAwardCovers(year, covers, getEditToken())),
     [optimistic, year],
   )
 
@@ -88,8 +85,7 @@ export function useAwards(year: number) {
       if (nominee) counts[category][nominee] = (counts[category][nominee] ?? 0) + 1
       setVotes({ counts, mine: withChoice(votes.mine, category, nominee) })
       try {
-        voter.current ??= await getVoterId()
-        await repository.castAwardVote(year, voter.current, category, nominee)
+        await repository.castAwardVote(year, category, nominee)
       } catch (error) {
         setVotes(before)
         toast(`Voto não registrado (${(error as Error).message}).`, { tone: 'error' })

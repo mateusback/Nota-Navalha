@@ -47,30 +47,46 @@ Sem chave, ainda dá para adicionar jogos pelo nome.
 ## Dados públicos (Supabase)
 
 Não precisa de backend próprio. A *anon key* do Supabase é pública por design: ela só deixa
-**ler** (políticas RLS). Toda escrita passa por funções no banco que conferem a senha de edição
-(guardada com hash bcrypt num schema privado). Os votos são anônimos, um por navegador e jogo, e
-só a soma por casa é exposta.
+**ler** (políticas RLS). A senha de edição (hash bcrypt num schema privado) só é conferida no
+login do modo edição, que bloqueia depois de várias tentativas erradas (5 em 15 min pelo mesmo
+endereço, 20 por hora no total) e devolve um token de sessão. Toda escrita passa por funções no
+banco que exigem esse token. Os votos do público usam um login anônimo do Supabase, criado no
+primeiro voto: um voto por visitante e jogo, e só a soma por casa é exposta.
+
+O banco é definido só pelas migrations em `supabase/migrations/`, em ordem.
 
 1. Crie um projeto grátis em [supabase.com](https://supabase.com).
-2. *SQL Editor*: cole e rode `supabase/schema.sql`.
-3. Ainda no SQL Editor, defina a senha de edição (troque o texto):
+2. Aplique as migrations: com a [CLI](https://supabase.com/docs/guides/local-development/cli/getting-started),
+   `supabase link --project-ref <ref>` e `supabase db push`. Sem a CLI, cole cada arquivo de
+   `supabase/migrations/` no *SQL Editor*, em ordem, e rode.
+3. No *SQL Editor*, defina a senha de edição (troque o texto). Use uma senha longa: o limite de
+   tentativas atrasa quem tenta adivinhar, mas não substitui uma senha forte.
    ```sql
    insert into private.settings (id, edit_password_hash)
    values (true, extensions.crypt('SUA-SENHA-AQUI', extensions.gen_salt('bf')))
    on conflict (id) do update set edit_password_hash = excluded.edit_password_hash;
    ```
-4. *Project Settings → API*: copie a **Project URL** e a **anon public key**.
-5. No GitHub: *Settings → Secrets and variables → Actions → Variables*, crie
-   `SUPABASE_URL` e `SUPABASE_ANON_KEY`. Rode o deploy de novo (ou faça um push).
+4. *Authentication → Sign In / Providers*: ligue **Allow anonymous sign-ins** (para os votos).
+   Recomendado: cadastre o site no [hCaptcha](https://dashboard.hcaptcha.com) com o domínio do site,
+   cole a **Secret Key** da conta em *Authentication → Attack Protection → Captcha (hCaptcha)* e a
+   **Site Key** na variável `HCAPTCHA_SITE_KEY` do GitHub (passo 6) e em `VITE_HCAPTCHA_SITE_KEY`
+   no `.env`. O captcha (invisível) só roda no primeiro voto, e só mostra desafio se desconfiar.
+5. *Project Settings → API*: copie a **Project URL** e a **anon public key**.
+6. No GitHub: *Settings → Secrets and variables → Actions → Variables*, crie
+   `SUPABASE_URL`, `SUPABASE_ANON_KEY` e (com captcha) `HCAPTCHA_SITE_KEY`. Rode o deploy de novo (ou faça um push).
    Para testar localmente, ponha as mesmas em `.env` como `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`.
 
-No site, o cadeado no topo abre o **modo edição**. A senha fica salva só naquele navegador.
+Para mudar o banco, crie uma migration nova (`supabase migration new <nome>`) em vez de editar as
+que já foram aplicadas.
+
+No site, o cadeado no topo abre o **modo edição**. O navegador guarda só o token da sessão (vale
+180 dias desde o último uso), nunca a senha. Sair do modo edição encerra a sessão. Trocar a senha
+não derruba as sessões abertas; para isso, rode `delete from private.editor_sessions;`.
 Para levar dados que já estavam no navegador: exporte o JSON em Ajustes antes e importe depois de entrar no modo edição.
 
 ### Bolão do The Game Awards
 
-A página **Bolão** guarda os palpites num lugar próprio do Supabase. Num projeto que já existia,
-rode uma vez `supabase/bolao.sql` no SQL Editor (já está incluído no `schema.sql` completo).
+A página **Bolão** guarda os palpites na tabela `awards` (já criada pelas migrations).
 
 Os indicados de cada ano ficam em `src/data/awards.ts`. Quando sair a lista do ano (novembro),
 copie o bloco do ano anterior e troque as categorias e os indicados. Ids iguais mantêm os palpites.
@@ -104,7 +120,7 @@ src/
   pages/        Uma página por rota, só composição
   hooks/        Lógica reutilizável (busca, DnD, zoom, filtros na URL, atalhos, backup…)
   services/     Fronteiras externas: repositório (local ou Supabase), API de jogos, backup, imagem
-  store/        Zustand: journal (espelho do repositório), editor (senha), settings, ui
+  store/        Zustand: journal (espelho do repositório), editor (sessão), settings, ui
   lib/          Funções puras e testadas (nota, filtros, estatísticas, formatação)
   types/        Modelo de domínio
   data/         Constantes: status, membros, navegação, atalhos

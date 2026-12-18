@@ -6,8 +6,8 @@ import type { BoardPosition, Game } from '@/types'
 
 /**
  * Avisos automáticos no grupo do Telegram (Edge Function telegram-notify).
- * Só saem do site público, com a senha de edição: visitantes nunca avisam.
- * O banco garante que cada aviso sai uma vez só (supabase/telegram.sql).
+ * Só saem do site público, com o modo edição aberto: visitantes nunca avisam.
+ * O banco garante que cada aviso sai uma vez só (claim_telegram).
  */
 
 const url = import.meta.env.VITE_SUPABASE_URL
@@ -27,10 +27,10 @@ interface Notice {
   render: () => Promise<Blob>
 }
 
-async function send(notice: Notice, password: string) {
+async function send(notice: Notice, token: string) {
   const photo = await notice.render()
   const form = new FormData()
-  form.append('password', password)
+  form.append('token', token)
   form.append('kind', notice.kind)
   form.append('gameId', notice.game.id)
   if (notice.member) form.append('member', notice.member)
@@ -46,9 +46,9 @@ async function send(notice: Notice, password: string) {
   if (!res.ok) throw new Error(`telegram-notify ${res.status}: ${await res.text()}`)
 }
 
-function fire(notice: Notice, password: string) {
+function fire(notice: Notice, token: string) {
   // Aviso é extra: se falhar, o que foi salvo continua salvo.
-  send(notice, password).catch((error) => console.warn('Aviso no Telegram falhou', error))
+  send(notice, token).catch((error) => console.warn('Aviso no Telegram falhou', error))
 }
 
 const memberName = (member: MemberId | undefined) => getMember(member)?.name ?? 'Alguém'
@@ -64,8 +64,8 @@ export function reviewCaption(game: Game) {
 }
 
 /** Primeira review de um jogo: imagem com o texto e a foto de quem escreveu. */
-export function notifyReview(game: Game, password: string) {
-  if (!enabled() || !password || !game.review?.trim()) return
+export function notifyReview(game: Game, token: string) {
+  if (!enabled() || !token || !game.review?.trim()) return
   fire(
     {
       kind: 'review',
@@ -74,7 +74,7 @@ export function notifyReview(game: Game, password: string) {
       path: `/jogo/${game.id}`,
       render: () => renderReviewImage(game, game.reviewBy),
     },
-    password,
+    token,
   )
 }
 
@@ -90,10 +90,10 @@ export function scheduleNotaNotice(
   gameId: string,
   member: MemberId,
   firstTime: boolean,
-  password: string,
+  token: string,
   latest: () => Game | undefined,
 ) {
-  if (!enabled() || !password) return
+  if (!enabled() || !token) return
   const key = `${gameId}:${member}`
   if (!firstTime && !pending.has(key)) return
   clearTimeout(pending.get(key))
@@ -113,7 +113,7 @@ export function scheduleNotaNotice(
           path: `/nota-navalha/${game.id}`,
           render: () => renderShareImage(game),
         },
-        password,
+        token,
       )
     }, NOTA_SETTLE_MS),
   )

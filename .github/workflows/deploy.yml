@@ -30,6 +30,7 @@ jobs:
           VITE_RAWG_API_KEY: ${{ secrets.RAWG_API_KEY }}
           VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+          VITE_HCAPTCHA_SITE_KEY: ${{ vars.HCAPTCHA_SITE_KEY }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

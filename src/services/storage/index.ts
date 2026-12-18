@@ -6,7 +6,7 @@ export { StorageQuotaError } from './types'
 
 /**
  * Browser-local key/value storage, for per-device data (settings, edit
- * password, voter id) and for the local journal repository. Shared data lives
+ * session, voter id) and for the local journal repository. Shared data lives
  * behind `services/repository`.
  */
 export const storage: KeyValueStorage = createLocalStorageAdapter()

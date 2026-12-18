@@ -301,12 +301,18 @@ async function username() {
 
 async function setup(req: Request) {
   const { password } = (await req.json().catch(() => ({}))) as { password?: string }
-  const check = await fetch(`${SUPABASE_URL}/rest/v1/rpc/verify_edit_password`, {
-    method: 'POST',
-    headers: { apikey: ANON, Authorization: `Bearer ${ANON}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ p_password: password ?? '' }),
-  })
-  if (!check.ok || (await check.json()) !== true) return Response.json({ error: 'invalid_password' }, { status: 401 })
+  // A senha passa pelo mesmo login do site (com limite de tentativas); a sessão é fechada em seguida.
+  const call = (name: string, args: Record<string, unknown>) =>
+    fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
+      method: 'POST',
+      headers: { apikey: ANON, Authorization: `Bearer ${ANON}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(args),
+    })
+  const login = await call('editor_login', { p_password: password ?? '' })
+  if (login.status === 429) return Response.json({ error: 'too_many_attempts' }, { status: 429 })
+  const token = login.ok ? ((await login.json()) as string | null) : null
+  if (!token) return Response.json({ error: 'invalid_password' }, { status: 401 })
+  await call('editor_logout', { p_token: token })
 
   const webhook = await tg('setWebhook', {
     url: `${SUPABASE_URL}/functions/v1/telegram-bot`,

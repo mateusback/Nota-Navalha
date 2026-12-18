@@ -6,7 +6,7 @@ import { clampPosition, formatGrade, positionToGrade } from '@/lib/grade'
 import { repository, RepositoryError } from '@/services/repository'
 import { cancelNotaNotice, notifyReview, scheduleNotaNotice } from '@/services/telegram'
 import type { BoardPosition, Game, GameDraft, GamePatch, HistoryEntry, JournalSnapshot } from '@/types'
-import { getEditPassword, useEditorStore } from './useEditorStore'
+import { getEditToken, useEditorStore } from './useEditorStore'
 import { appendHistory, describePatch, entry, mergeHistoryEntry } from './history'
 import { useUiStore } from './useUiStore'
 
@@ -40,9 +40,9 @@ export const useJournalStore = create<JournalStore>()((set, get) => {
    * Optimistic write: the UI changes immediately; if the backend refuses,
    * the user is told and the journal is reloaded from the source of truth.
    */
-  function write(task: (password: string) => Promise<unknown>) {
-    task(getEditPassword()).catch((error: Error) => {
-      if (error instanceof RepositoryError && error.code === 'invalid-password') useEditorStore.getState().lock()
+  function write(task: (token: string) => Promise<unknown>) {
+    task(getEditToken()).catch((error: Error) => {
+      if (error instanceof RepositoryError && error.code === 'invalid-session') useEditorStore.getState().lock()
       useUiStore.getState().toast(`Não foi possível salvar: ${error.message}`, { tone: 'error' })
       void get().reload()
     })
@@ -52,7 +52,7 @@ export const useJournalStore = create<JournalStore>()((set, get) => {
     if (!entries.length) return
     const { history, changed } = appendHistory(get().history, entries)
     set({ history })
-    write((password) => repository.appendHistory(changed, password))
+    write((token) => repository.appendHistory(changed, token))
   }
 
   return {
@@ -88,7 +88,7 @@ export const useJournalStore = create<JournalStore>()((set, get) => {
       if (existing) return { game: existing, created: false }
       const game = createGame(draft)
       set((s) => ({ games: { ...s.games, [game.id]: game } }))
-      write((password) => repository.upsertGame(game, password))
+      write((token) => repository.upsertGame(game, token))
       log([entry(game, 'added', 'Adicionado à biblioteca')])
       // Added as a promise: straight onto the promiser's shelf.
       const lists = listsAfterPromise(game)
@@ -108,11 +108,11 @@ export const useJournalStore = create<JournalStore>()((set, get) => {
       const updatedAt = new Date().toISOString()
       const updated = { ...current, ...safePatch, id, updatedAt }
       set((s) => ({ games: { ...s.games, [id]: updated } }))
-      write((password) => repository.patchGame(id, { ...safePatch, updatedAt }, password))
+      write((token) => repository.patchGame(id, { ...safePatch, updatedAt }, token))
       log(describePatch(current, safePatch))
       // Primeira review do jogo: avisa o grupo.
       if ('review' in safePatch && !current.review?.trim() && updated.review?.trim()) {
-        notifyReview(updated, getEditPassword())
+        notifyReview(updated, getEditToken())
       }
     },
 
@@ -123,7 +123,7 @@ export const useJournalStore = create<JournalStore>()((set, get) => {
       if (position) ratings[member] = clampPosition(position)
       else delete ratings[member]
       set((s) => ({ games: { ...s.games, [id]: { ...current, ratings, updatedAt: new Date().toISOString() } } }))
-      write((password) => repository.setRating(id, member, position ? clampPosition(position) : null, password))
+      write((token) => repository.setRating(id, member, position ? clampPosition(position) : null, token))
       const name = getMember(member)?.name ?? member
       log([
         entry(
@@ -133,7 +133,7 @@ export const useJournalStore = create<JournalStore>()((set, get) => {
           member,
         ),
       ])
-      if (position) scheduleNotaNotice(id, member, !current.ratings[member], getEditPassword(), () => get().games[id])
+      if (position) scheduleNotaNotice(id, member, !current.ratings[member], getEditToken(), () => get().games[id])
       else cancelNotaNotice(id, member)
       // Grading means having played it: onto this host's "Zerados".
       if (position) {
@@ -149,7 +149,7 @@ export const useJournalStore = create<JournalStore>()((set, get) => {
         const { [id]: _removed, ...games } = s.games
         return { games }
       })
-      write((password) => repository.deleteGame(id, password))
+      write((token) => repository.deleteGame(id, token))
       log([entry(game, 'removed', 'Removido da biblioteca')])
     },
 
@@ -157,7 +157,7 @@ export const useJournalStore = create<JournalStore>()((set, get) => {
       const { history } = appendHistory(snapshot.history, [
         entry(null, 'imported', `Backup importado (${snapshot.games.length} jogos)`),
       ])
-      await repository.replaceAll({ ...snapshot, history }, getEditPassword())
+      await repository.replaceAll({ ...snapshot, history }, getEditToken())
       set({ games: byId(snapshot.games), history })
     },
   }
